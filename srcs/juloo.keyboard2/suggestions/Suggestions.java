@@ -1,5 +1,6 @@
 package juloo.keyboard2.suggestions;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -191,9 +192,18 @@ public final class Suggestions
         r_for_suffixes = r_alt;
       }
       int[] suffixes = dict.suffixes(r_for_suffixes, MAX_COUNT);
+      // Swapped letters are two editions, the distance search misses them.
+      int swapped_index = (word.length() < 3 || i > 0) ? -1 :
+        find_swapped_word(dict, word);
+      String swapped = (swapped_index < 0) ? null : dict.word(swapped_index);
       // Disable distance search for small words
       int[] dist = (word.length() < 3 || i + 1 >= MAX_COUNT) ? NO_RESULTS :
         dict.distance(word, 1, MAX_COUNT);
+      // Prefer the most frequent correction. Completions come first as the user
+      // might still be typing a longer word.
+      if (swapped != null && suffixes.length == 0 && (dist.length == 0
+            || dict.freq(swapped_index) >= dict.freq(dist[0])))
+        suggestions[i++] = swapped;
       for (int j = 0; j < MAX_COUNT && i < MAX_COUNT; j++)
       {
         if (suffixes.length > j)
@@ -208,6 +218,9 @@ public final class Suggestions
           if (!already_in(suggestions, i, result))
             suggestions[i++] = result;
         }
+        if (j == 0 && swapped != null && i < MAX_COUNT
+            && !already_in(suggestions, i, swapped))
+          suggestions[i++] = swapped;
       }
     }
     boolean typed_word_is_personal = false;
@@ -252,6 +265,45 @@ public final class Suggestions
       }
     }
     return null;
+  }
+
+  /** Find the most frequent word that differs from [word] by two adjacent
+      letters being swapped. Returns its index or [-1] if there is none. */
+  static int find_swapped_word(Cdict dict, String word)
+  {
+    int best = -1;
+    int best_freq = -1;
+    for (String swapped : swap_adjacent_letters(word))
+      for (String variant : new String[] { swapped, alternate_first_character(swapped) })
+      {
+        Cdict.Result r = dict.find(variant);
+        if (r.found && dict.freq(r.index) > best_freq)
+        {
+          best = r.index;
+          best_freq = dict.freq(best);
+        }
+      }
+    return best;
+  }
+
+  /** The first letter is made lowercase, as it might be swapped. */
+  static List<String> swap_adjacent_letters(String word)
+  {
+    List<String> results = new ArrayList<String>();
+    char[] c = word.toCharArray();
+    c[0] = Character.toLowerCase(c[0]);
+    for (int i = 0; i + 1 < c.length; i++)
+    {
+      char a = c[i], b = c[i + 1];
+      if (a == b || !Character.isLetter(a) || !Character.isLetter(b))
+        continue;
+      c[i] = b;
+      c[i + 1] = a;
+      results.add(new String(c));
+      c[i] = a;
+      c[i + 1] = b;
+    }
+    return results;
   }
 
   static void prepend_personal_candidates(String[] candidates, boolean[] personal_candidates,

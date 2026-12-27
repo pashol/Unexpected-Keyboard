@@ -474,4 +474,18 @@ public class SuggestionsTest
     assertEquals(Suggestions.CandidateType.NEXT_WORD, suggestions.types[0]);
     assertEquals(Suggestions.CandidateType.COMPLETION, suggestions.types[1]);
   }
+
+  @Test
+  public void swaps_adjacent_letters()
+  {
+    assertEquals(Arrays.asList("cniht", "nicht", "nchit", "ncith"),
+        Suggestions.swap_adjacent_letters("Nciht"));
+    // Identical letters and symbols are not swapped.
+    assertEquals(Collections.<String>emptyList(),
+        Suggestions.swap_adjacent_letters("oo"));
+    assertEquals(Collections.<String>emptyList(),
+        Suggestions.swap_adjacent_letters("a'b"));
+    assertEquals(Collections.<String>emptyList(),
+        Suggestions.swap_adjacent_letters("\uD83D\uDE00"));
+  }
 }
