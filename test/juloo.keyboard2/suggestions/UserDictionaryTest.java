@@ -154,4 +154,16 @@ public class UserDictionaryTest
     assertArrayEquals(new String[] { "Existing" }, snapshot);
     assertArrayEquals(new String[] { "Existing", "Later" }, dictionary.snapshot_words());
   }
+
+  @Test
+  public void file_unreadable_at_startup_is_not_overwritten() throws Exception
+  {
+    java.io.File dir = java.nio.file.Files.createTempDirectory("boot").toFile();
+    java.io.File file = new java.io.File(dir, "user_words.txt");
+    UserDictionary dictionary = new UserDictionary(file);
+    java.nio.file.Files.write(file.toPath(), "Alpha\n".getBytes("UTF-8"));
+    assertTrue(dictionary.add("Gamma"));
+    assertArrayEquals(new String[] { "Alpha", "Gamma" },
+        new UserDictionary(file).snapshot_words());
+  }
 }

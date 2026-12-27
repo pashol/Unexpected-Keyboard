@@ -79,7 +79,8 @@ public final class Suggestions
 
   public void started()
   {
-    _enabled = _config.editor_config.should_show_candidates_view;
+    _enabled = _config.suggestions_enabled
+      && _config.editor_config.should_show_candidates_view;
     clear();
   }
 
@@ -163,11 +164,17 @@ public final class Suggestions
     String exact_main_dictionary_result = null;
     if (dict != null)
     {
+      // [word] has no diacritics. Prefer the word as it was typed to not
+      // replace "schön" by "schon".
+      exact_main_dictionary_result = find_typed_word(dict, typed_word);
+      if (exact_main_dictionary_result != null)
+        suggestions[i++] = exact_main_dictionary_result;
       Cdict.Result r_exact = dict.find(word);
       if (r_exact.found)
       {
-        exact_main_dictionary_result = dict.word(r_exact.index);
-        String result = exact_main_dictionary_result;
+        String result = dict.word(r_exact.index);
+        if (exact_main_dictionary_result == null)
+          exact_main_dictionary_result = result;
         if (!already_in(suggestions, i, result))
           suggestions[i++] = result;
       }
@@ -203,10 +210,16 @@ public final class Suggestions
         }
       }
     }
+    boolean typed_word_is_personal = false;
     if (_config.user_dictionary_enabled && UserDictionary.instance() != null)
+    {
       prepend_personal_candidates(suggestions, personal_suggestions,
-          UserDictionary.instance().find_prefix(word, 2));
-    if (exact_main_dictionary_result != null)
+          UserDictionary.instance().find_prefix(typed_word, 2));
+      typed_word_is_personal = UserDictionary.instance().contains(typed_word);
+    }
+    if (exact_main_dictionary_result != null
+        && (!typed_word_is_personal
+          || exact_main_dictionary_result.equalsIgnoreCase(typed_word)))
       place_exact_dictionary_result_first(suggestions, personal_suggestions, types,
           exact_main_dictionary_result);
     boolean capitalize = first_char_upper
@@ -219,6 +232,26 @@ public final class Suggestions
     apply_candidate_case(suggestions, _candidate_case);
     count = count_suggestions(suggestions);
     return count;
+  }
+
+  /** Find [typed_word] in the dictionary, ignoring case but not diacritics.
+      Returns [null] if not found. */
+  static String find_typed_word(Cdict dict, String typed_word)
+  {
+    String[] variants = { typed_word, alternate_first_character(typed_word),
+      typed_word.toLowerCase(Locale.getDefault()) };
+    for (String variant : variants)
+    {
+      Cdict.Result r = dict.find(variant);
+      if (r.found)
+      {
+        // The result might be an alias to a word with different diacritics.
+        String result = dict.word(r.index);
+        if (result.equalsIgnoreCase(typed_word))
+          return result;
+      }
+    }
+    return null;
   }
 
   static void prepend_personal_candidates(String[] candidates, boolean[] personal_candidates,
@@ -429,7 +462,7 @@ public final class Suggestions
   /** Apply the same substitutions that were used when building the
       dictionaries to find word aliases. This catches missing diacritics for
       example. */
-  String apply_substitutions(String w)
+  static String apply_substitutions(String w)
   {
     StringBuilder b = new StringBuilder(w);
     int len = w.length();

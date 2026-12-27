@@ -3,6 +3,7 @@ package juloo.keyboard2.prediction;
 import android.content.res.AssetManager;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.MessageDigest;
@@ -94,9 +95,67 @@ public final class ProductionPredictionPack
     return matches_sha256(new FileInputStream(file), expected);
   }
 
-  public static boolean matches_sha256(AssetManager assets, ProductionPredictionPack pack) throws IOException
+  /** Copy the dictionary into [directory] if it isn't already there. This is
+      slow the first time and must not be called from the main thread. */
+  public File install(AssetManager assets, File directory) throws IOException
   {
-    return matches_sha256(assets.open("latinime/packs/" + pack._dictionary_asset), pack._sha256);
+    File destination = installed_file(directory, _dictionary_asset, _sha256);
+    if (!destination.isFile())
+    {
+      install(assets.open("latinime/packs/" + _dictionary_asset,
+            AssetManager.ACCESS_STREAMING), destination, _sha256);
+      remove_old_versions(directory, _dictionary_asset, destination);
+    }
+    return destination;
+  }
+
+  /** The name contains the hash, an existing file is complete and up to date. */
+  static File installed_file(File directory, String asset, String sha256)
+  {
+    return new File(directory, sha256 + "-" + asset);
+  }
+
+  /** Copy [input] to [destination] atomically and only if the hash matches. */
+  static void install(InputStream input, File destination, String sha256) throws IOException
+  {
+    File directory = destination.getParentFile();
+    File temporary = new File(directory, destination.getName() + ".tmp");
+    try
+    {
+      try
+      {
+        if (!directory.isDirectory() && !directory.mkdirs())
+          throw new IOException("Unable to create prediction directory");
+        try (FileOutputStream output = new FileOutputStream(temporary))
+        {
+          byte[] buffer = new byte[65536];
+          for (int count; (count = input.read(buffer)) != -1;)
+            output.write(buffer, 0, count);
+          output.getFD().sync();
+        }
+      }
+      finally { input.close(); }
+      if (!matches_sha256(temporary, sha256))
+        throw new IOException("Prediction dictionary hash does not match its manifest");
+      if (!temporary.renameTo(destination))
+        throw new IOException("Unable to install prediction dictionary");
+    }
+    finally { temporary.delete(); }
+  }
+
+  /** Remove the files installed by older versions of the app. */
+  static void remove_old_versions(File directory, String asset, File current)
+  {
+    File[] files = directory.listFiles();
+    if (files == null)
+      return;
+    for (File f : files)
+    {
+      String name = f.getName();
+      if (!f.equals(current) && (name.equals(asset)
+            || name.matches("[0-9a-f]{64}-" + java.util.regex.Pattern.quote(asset))))
+        f.delete();
+    }
   }
 
   private static JSONObject object(String json) throws IOException

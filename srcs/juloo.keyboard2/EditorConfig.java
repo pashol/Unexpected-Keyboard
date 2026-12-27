@@ -41,6 +41,8 @@ public final class EditorConfig
   public boolean should_show_candidates_view;
   /** Whether punctuation auto-spacing is unsafe for this editor. */
   public boolean no_auto_space_after_punct;
+  /** Whether typed words can be added to the personal dictionary. */
+  public boolean allow_learning = false;
 
   public EditorConfig() {}
 
@@ -106,6 +108,16 @@ public final class EditorConfig
     should_show_candidates_view = CandidatesView.should_show(info);
     no_auto_space_after_punct = no_auto_space_after_punct_for_input_type(
         info.inputType);
+    allow_learning = should_show_candidates_view
+      && allow_learning_for_editor(info.inputType, info.imeOptions);
+  }
+
+  /** Never learn from passwords, addresses and incognito editors. */
+  static boolean allow_learning_for_editor(int inputType, int imeOptions)
+  {
+    return !no_auto_space_after_punct_for_input_type(inputType)
+      && (inputType & InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) == 0
+      && (imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0;
   }
 
   static boolean no_auto_space_after_punct_for_input_type(int inputType)

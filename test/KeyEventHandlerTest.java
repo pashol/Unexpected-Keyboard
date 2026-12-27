@@ -200,7 +200,7 @@ public class KeyEventHandlerTest
 
     assertEquals("Typed ", connection.text());
     assertEquals("typed", handler.last_replaced_word);
-    assertEquals(6, handler.last_replacement_word_len);
+    assertEquals("typed ".length(), handler.last_replacement.length());
   }
 
   @Test
@@ -465,6 +465,7 @@ public class KeyEventHandlerTest
     Receiver receiver = new Receiver(connection.connection);
     Config config = config_with_initial_text("initial", "");
     config.user_dictionary_enabled = true;
+    config.suggestions_enabled = true;
     config.editor_config.should_show_candidates_view = true;
     KeyEventHandler handler = new KeyEventHandler(receiver,
         new juloo.keyboard2.suggestions.Suggestions(receiver, config));
@@ -474,6 +475,143 @@ public class KeyEventHandlerTest
     assertEquals(1, receiver.suggestion_updates);
     assertEquals(1, receiver.last_suggestions.count);
     assertEquals("initial", receiver.last_suggestions.suggestions[0]);
+  }
+
+  KeyEventHandler started_handler(FakeInputConnection connection, Config config)
+  {
+    Receiver receiver = new Receiver(connection.connection);
+    KeyEventHandler handler = new KeyEventHandler(receiver,
+        new Suggestions(receiver, config));
+    handler.started(config);
+    return handler;
+  }
+
+  void type(KeyEventHandler handler, String text)
+  {
+    for (char c : text.toCharArray())
+      handler.send_text(String.valueOf(c));
+  }
+
+  @Test
+  public void typing_after_splitting_a_word_or_completing_inside_it() throws Exception
+  {
+    FakeInputConnection connection = new FakeInputConnection("hello");
+    connection.cursor = 3;
+    KeyEventHandler handler = started_handler(connection,
+        config_with_initial_text("hel", "lo"));
+    type(handler, " abc");
+    assertEquals("hel abclo", connection.text());
+    assertEquals("abclo", handler._typedword.get());
+
+    connection = new FakeInputConnection("hello");
+    connection.cursor = 3;
+    handler = started_handler(connection, config_with_initial_text("hel", "lo"));
+    handler.suggestion_entered("hello");
+    type(handler, "abc");
+    assertEquals("hello abc", connection.text());
+    assertEquals("abc", handler._typedword.get());
+  }
+
+  @Test
+  public void backspace_does_not_undo_autocomplete_after_cursor_moved()
+  {
+    FakeInputConnection connection = new FakeInputConnection("one two wor");
+    KeyEventHandler handler = new_handler(connection);
+    handler._typedword._enabled = true;
+    handler._typedword.set_current_word("one two wor");
+    handler._space_bar_auto_complete = true;
+    handler._suggestions.suggestions[0] = "world";
+    handler._suggestions.count = 1;
+    handler.handle_space_bar();
+    handler._last_action = KeyEventHandler.LastAction.SUGGESTION_ENTERED;
+    connection.cursor = 7;
+    handler.handle_backspace();
+    assertEquals("one tw world ", connection.text());
+  }
+
+  @Test
+  public void auto_space_ignores_numbers_macros_and_redundant_spaces() throws Exception
+  {
+    Config config = config_with_initial_text("", "");
+    config.auto_space_after_punct = true;
+
+    FakeInputConnection connection = new FakeInputConnection();
+    KeyEventHandler handler = started_handler(connection, config);
+    type(handler, "3.14 12:30");
+    assertEquals("3.14 12:30", connection.text());
+
+    connection = new FakeInputConnection();
+    handler = started_handler(connection, config);
+    handler.evaluate_macro(new KeyValue[]{
+      KeyValue.makeCharKey(':'), KeyValue.makeCharKey(')') });
+    assertEquals(":)", connection.text());
+
+    connection = new FakeInputConnection();
+    handler = started_handler(connection, config);
+    type(handler, "yes,");
+    handler.handle_space_bar();
+    type(handler, "ok");
+    assertEquals("yes, ok", connection.text());
+    handler.handle_space_bar();
+    handler.handle_space_bar();
+    assertEquals("yes, ok  ", connection.text());
+  }
+
+  @Test
+  public void suggestion_reuses_the_following_space() throws Exception
+  {
+    FakeInputConnection connection = new FakeInputConnection("wor foo");
+    connection.cursor = 3;
+    KeyEventHandler handler = started_handler(connection,
+        config_with_initial_text("wor", " foo"));
+    handler.suggestion_entered("world");
+    assertEquals("world foo", connection.text());
+  }
+
+  @Test
+  public void learns_only_when_the_editor_allows_it() throws Exception
+  {
+    UserDictionary dictionary = dictionary();
+    set_user_dictionary_instance(dictionary);
+    Config config = config_with_initial_text("", "");
+    config.user_dictionary_enabled = true;
+    KeyEventHandler handler = started_handler(new FakeInputConnection(), config);
+    type(handler, "secret ");
+    assertFalse(dictionary.contains("secret"));
+    config.editor_config.allow_learning = true;
+    type(handler, "public ");
+    assertTrue(dictionary.contains("public"));
+  }
+
+  @Test
+  public void no_suggestions_when_disabled_in_settings() throws Exception
+  {
+    UserDictionary dictionary = dictionary();
+    dictionary.add("Überwald");
+    set_user_dictionary_instance(dictionary);
+    Config config = config_with_initial_text("", "");
+    config.user_dictionary_enabled = true;
+    config.editor_config.should_show_candidates_view = true;
+    KeyEventHandler handler = started_handler(new FakeInputConnection(), config);
+    type(handler, "überw");
+    assertEquals(0, handler._suggestions.count);
+    config.suggestions_enabled = true;
+    handler = started_handler(new FakeInputConnection(), config);
+    type(handler, "überw");
+    assertEquals("Überwald", handler._suggestions.suggestions[0]);
+  }
+
+  @Test
+  public void selection_forgets_previous_word_and_sentence_start() throws Exception
+  {
+    Config config = config_with_initial_text("old", "");
+    FakeInputConnection connection = new FakeInputConnection("old");
+    KeyEventHandler handler = started_handler(connection, config);
+    config.editor_config.initial_sel_start = 0;
+    handler.started(config);
+    handler._typedword.typed("n");
+    assertEquals("n", handler._typedword.get());
+    assertFalse(handler._typedword.sentence_start());
   }
 
   KeyEventHandler new_handler(FakeInputConnection connection)

@@ -88,7 +88,9 @@ public final class CurrentlyTypedWord
     _has_selection = e.initial_sel_start != e.initial_sel_end;
     _cursor = e.initial_sel_start;
     _w_cursor = 0;
-    if (!_has_selection)
+    if (_has_selection)
+      set_current_word(null, false); // Forget the word from the previous editor
+    else
     {
       CharSequence initial_text_before_cursor = e.initial_text_before_cursor;
       if (should_query_initial_context(sdk, initial_text_before_cursor)
@@ -126,9 +128,13 @@ public final class CurrentlyTypedWord
   {
     if (!_enabled)
       return;
+    boolean replaced_selection = _has_selection;
     _has_selection = false;
     type_chars(s);
     callback();
+    // The text before the selection is not tracked, query it again.
+    if (replaced_selection && _handler != null)
+      delayed_refresh();
   }
 
   public void selection_updated(int oldSelStart, int newSelStart, int newSelEnd)
@@ -148,12 +154,29 @@ public final class CurrentlyTypedWord
     {
       _cursor_at_text_end = false;
       _cursor = newSelStart;
+      int old_w_cursor = _w_cursor;
       _w_cursor += newSelStart - oldSelStart;
       if (_w_cursor < -_w.length() || _w_cursor > 0)
         refresh_current_word();
       else
+      {
+        move_text_before_cursor(_w.length() + old_w_cursor,
+            _w.length() + _w_cursor);
+        update_sentence_start();
         callback();
+      }
     }
+  }
+
+  /** Keep [_text_before_cursor] in sync when the cursor moves within the
+      current word. Arguments are offsets into [_w]. */
+  void move_text_before_cursor(int from, int to)
+  {
+    if (to < from)
+      _text_before_cursor = _text_before_cursor.substring(0,
+          Math.max(_text_before_cursor.length() - (from - to), 0));
+    else
+      _text_before_cursor += _w.substring(Math.max(from, 0), to);
   }
 
   public void event_sent(int code, int meta)
@@ -178,19 +201,25 @@ public final class CurrentlyTypedWord
   {
     if (!_enabled)
       return;
+    int len = _w.length();
+    int c = Math.max(len + _w_cursor, 0);
     boolean removed_delimiter = remove_before == 1 && remove_after == 0
-      && _w.length() == 0 && _w_cursor == 0 && _text_before_cursor.length() > 0
+      && c == 0 && _text_before_cursor.length() > 0
       && !is_word_char(Character.codePointBefore(_text_before_cursor,
             _text_before_cursor.length()));
-    int len = _w.length();
-    int c = len + _w_cursor;
     _w.delete(Math.max(c - remove_before, 0), Math.min(c + remove_after, len));
     _text_before_cursor = _text_before_cursor.substring(0,
         Math.max(_text_before_cursor.length() - remove_before, 0));
     _cursor -= remove_before;
-    _w_cursor -= Math.min(remove_after, 0);
+    _w_cursor = Math.min(_w_cursor + remove_after, 0);
     if (removed_delimiter)
+    {
+      // Join the word before the delimiter with the word after the cursor.
+      String after_cursor = _w.toString();
       set_current_word(_text_before_cursor, false);
+      _w.append(after_cursor);
+      _w_cursor = -after_cursor.length();
+    }
     update_sentence_start();
     callback();
   }
@@ -217,8 +246,10 @@ public final class CurrentlyTypedWord
       if (!is_word_char(c) && i <= end)
         insert_start = i;
     }
+    // A delimiter ends the word before the cursor. The part of the word that is
+    // after the cursor becomes the current word.
     if (insert_start > 0)
-      _w.setLength(0);
+      _w.delete(0, Math.max(_w.length() + _w_cursor, 0));
     _w.insert(Math.max(_w.length() + _w_cursor, 0), s, insert_start, end);
   }
 
@@ -257,7 +288,7 @@ public final class CurrentlyTypedWord
     _refresh_pending = false;
     _w_cursor = 0;
     if (_has_selection)
-      set_current_word("");
+      set_current_word((CharSequence)null);
     else if (VERSION.SDK_INT >= 31)
       set_current_word(_ic.getSurroundingText(SENTENCE_CONTEXT_LENGTH, 20, 0));
     else
@@ -289,6 +320,7 @@ public final class CurrentlyTypedWord
       boolean notify)
   {
     _w.setLength(0);
+    _w_cursor = 0;
     _text_before_cursor = "";
     _cursor_at_text_end = cursor_at_text_end;
     _context_ambiguous = false;
@@ -412,7 +444,7 @@ public final class CurrentlyTypedWord
 
   static boolean sentence_start_from_context(String text, int wordLength)
   {
-    if (wordLength == 0 || wordLength > MAX_RELIABLE_WORD_LENGTH ||
+    if (wordLength <= 0 || wordLength > MAX_RELIABLE_WORD_LENGTH ||
         wordLength > text.length())
       return false;
     int i = Math.max(0, text.length() - wordLength);

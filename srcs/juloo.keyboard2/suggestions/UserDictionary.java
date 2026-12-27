@@ -3,6 +3,8 @@ package juloo.keyboard2.suggestions;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.net.Uri;
+import android.os.Build.VERSION;
+import android.os.UserManager;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.File;
@@ -28,11 +30,23 @@ public final class UserDictionary
   private final Object _words_lock = new Object();
   /** Serializes durable writes without blocking candidate lookups. */
   private final Object _mutation_lock = new Object();
+  /** Whether [_words] reflects the content of [_file]. */
+  private boolean _loaded = false;
 
+  /** Do nothing while the device is locked after a reboot, as the file is not
+      accessible. [instance()] is [null] until this is called again. */
   public static synchronized void init(Context context)
   {
-    if (_instance == null)
+    if (_instance == null && is_storage_unlocked(context))
       _instance = new UserDictionary(new File(context.getFilesDir(), "user_words.txt"));
+  }
+
+  private static boolean is_storage_unlocked(Context context)
+  {
+    if (VERSION.SDK_INT < 24)
+      return true;
+    UserManager um = (UserManager)context.getSystemService(Context.USER_SERVICE);
+    return um == null || um.isUserUnlocked();
   }
 
   public static UserDictionary instance()
@@ -63,6 +77,8 @@ public final class UserDictionary
   {
     synchronized (_mutation_lock)
     {
+      if (!ensure_loaded())
+        return false;
       ArrayList<String> words = snapshot();
       if (!add_to(words, word) || !persist(words))
         return false;
@@ -75,6 +91,8 @@ public final class UserDictionary
   {
     synchronized (_mutation_lock)
     {
+      if (!ensure_loaded())
+        return false;
       ArrayList<String> words = snapshot();
       int index = index_of(words, word);
       if (index < 0)
@@ -99,6 +117,12 @@ public final class UserDictionary
     for (int i = 0; i < words.size() && results.size() < max_count; i++)
       if (words.get(i).regionMatches(true, 0, prefix, 0, prefix.length())
           && !words.get(i).equalsIgnoreCase(prefix))
+        results.add(words.get(i));
+    // Then, ignore diacritics.
+    String folded_prefix = Suggestions.apply_substitutions(prefix);
+    for (int i = 0; i < words.size() && results.size() < max_count; i++)
+      if (!results.contains(words.get(i))
+          && Suggestions.apply_substitutions(words.get(i)).startsWith(folded_prefix))
         results.add(words.get(i));
     return results.toArray(new String[results.size()]);
   }
@@ -131,6 +155,8 @@ public final class UserDictionary
   {
     synchronized (_mutation_lock)
     {
+      if (!replace && !ensure_loaded())
+        return -1;
       ArrayList<String> words = replace ? new ArrayList<String>() : snapshot();
       int added = 0;
       for (String line : lines)
@@ -162,8 +188,18 @@ public final class UserDictionary
     try (InputStream stream = new FileInputStream(_file))
     {
       import_stream_without_persist(stream);
+      _loaded = true;
     }
     catch (IOException | SecurityException e) { }
+  }
+
+  /** Try again to load the file if it couldn't be read before. Returns [false]
+      if the file exists but can't be read, it must not be overwritten. */
+  private boolean ensure_loaded()
+  {
+    if (!_loaded)
+      load();
+    return _loaded || !_file.exists();
   }
 
   private void import_stream_without_persist(InputStream stream) throws IOException
@@ -260,6 +296,7 @@ public final class UserDictionary
       }
       if (!temporary.renameTo(_file))
         return false;
+      _loaded = true;
       return true;
     }
     catch (IOException | SecurityException e) { return false; }
