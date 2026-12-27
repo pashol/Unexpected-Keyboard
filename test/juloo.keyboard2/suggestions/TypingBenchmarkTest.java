@@ -122,13 +122,22 @@ public class TypingBenchmarkTest
     LatinimeDictionary engine = enable_predictions(predictions, pack);
     line("== %s sentences, words of 4 letters or more", name);
     line("%-22s %6s %7s %7s", "typed with", "cases", "space", "shown");
-    for (int letters = 2; letters <= 5; letters++)
+    List<String> sentences = read_lines(name + ".sentences");
+    Suggestions learned = new_suggestions(dict);
+    learned.set_prediction_controller(predictions_controller(engine));
+    learned._config.next_word_predictions_enabled = true;
+    learned._config.learn_word_sequences = true;
+    learned._config.editor_config = new juloo.keyboard2.EditorConfig();
+    learned._config.editor_config.allow_learning = true;
+    for (int letters = 0; letters <= 5; letters++)
     {
+      Score with_learned = new Score(letters + " letters, learned");
       Score without = new Score(letters + " letters");
       Score with = new Score(letters + " letters, predict.");
       long time = 0, worst = 0;
-      for (String sentence : read_lines(name + ".sentences"))
+      for (String sentence : sentences)
       {
+        WordSequences.set_instance(learn_others(sentences, sentence));
         String[] words = sentence.split(" ");
         for (int i = 1; i < words.length; i++)
         {
@@ -144,14 +153,39 @@ public class TypingBenchmarkTest
           time += t;
           worst = Math.max(worst, t);
           with.add_result(predictions, typed, words[i]);
+          learned.currently_typed_word(typed, false, previous);
+          with_learned.add_result(learned, typed, words[i]);
         }
       }
       without.print();
       with.print();
+      with_learned.print();
       line("  %.2f ms on average, %.2f ms at most", time / 1e6 / with.cases, worst / 1e6);
     }
+    WordSequences.set_instance(null);
     engine.close();
     line("");
+  }
+
+  /** What is learned from the other sentences. */
+  static WordSequences learn_others(List<String> sentences, String excluded)
+      throws Exception
+  {
+    WordSequences s = new WordSequences(new File("/nonexistent"),
+        UserDictionary.SYSTEM_CLOCK);
+    for (String sentence : sentences)
+    {
+      String[] words = sentence.split(" ");
+      if (sentence != excluded)
+        for (int i = 1; i < words.length; i++)
+          s.record(words[i - 1], words[i], true);
+    }
+    return s;
+  }
+
+  static PredictionEngineController predictions_controller(LatinimeDictionary engine)
+  {
+    return new PredictionEngineController(true, engine, engine);
   }
 
   /** Typos that also are the beginning of a longer word. */
@@ -343,7 +377,7 @@ public class TypingBenchmarkTest
       return null;
     LatinimeDictionary engine = LatinimeDictionary.open(
         new File("assets/latinime/packs", pack));
-    s.set_prediction_controller(new PredictionEngineController(true, engine, engine));
+    s.set_prediction_controller(predictions_controller(engine));
     return engine;
   }
 

@@ -11,6 +11,7 @@ public class ConfigPrefs
   public Split_layout split_layout;
   public boolean suggestions;
   public boolean next_word_predictions_enabled;
+  public boolean learn_word_sequences;
   public boolean user_dictionary_enabled;
   public boolean space_bar_auto_complete;
   public boolean suggestions_add_space;
@@ -62,6 +63,7 @@ public class ConfigPrefs
     split_layout = Split_layout.of_string(prefs.getString("split_layout", "wide"), Split_layout.Wide);
     suggestions = prefs.getBoolean("suggestions", true);
     next_word_predictions_enabled = prefs.getBoolean("next_word_predictions_enabled", false);
+    learn_word_sequences = prefs.getBoolean("learn_word_sequences", false);
     user_dictionary_enabled = prefs.getBoolean("user_dictionary_enabled", false);
     space_bar_auto_complete = prefs.getBoolean("space_bar_auto_complete", false);
     suggestions_add_space = prefs.getBoolean("suggestions_add_space", true);

@@ -50,7 +50,7 @@ public final class Suggestions
   boolean _enabled;
   private PredictionEngineController _prediction_controller;
   private int _request_generation;
-  /** Result of [followers_of] for [_followers_word]. */
+  /** Result of [predicted_followers] for [_followers_word]. */
   private String _followers_word = null;
   private List<String> _followers = Collections.<String>emptyList();
   private CandidateCase _candidate_case = CandidateCase.DEFAULT;
@@ -118,23 +118,28 @@ public final class Suggestions
           + " candidateCount=" + candidate_count);
       return;
     }
+    // The end of the previous sentence says nothing about the current word.
+    String previous_word = (sentence_start || preceding_words.isEmpty()) ? null :
+      preceding_words.get(preceding_words.size() - 1);
     if (word.length() == 0 && !preceding_words.isEmpty()
-        && _prediction_controller != null)
+        && (_prediction_controller != null || word_sequences() != null))
     {
-      List<PredictionCandidate> candidates = _prediction_controller.predict(
-          new PredictionRequest(preceding_words, MAX_COUNT, generation));
+      List<PredictionCandidate> candidates = add_learned(previous_word,
+          (_prediction_controller == null) ?
+          Collections.<PredictionCandidate>emptyList() :
+          _prediction_controller.predict(
+            new PredictionRequest(preceding_words, MAX_COUNT, generation)));
       candidate_count = candidates.size();
       if (generation == _request_generation)
         set_next_word_candidates(candidates);
     }
+    else if (word.length() == 1 && previous_word != null)
+      query_followers(word, previous_word);
     else if (word.length() < 2 || (_config.current_dictionary == null
-          && (!_config.user_dictionary_enabled || UserDictionary.instance() == null)))
+          && word_sequences() == null && (!_config.user_dictionary_enabled || UserDictionary.instance() == null)))
       clear();
     else
-      // The end of the previous sentence says nothing about the current word.
-      query_suggestions(word, sentence_start,
-          (sentence_start || preceding_words.isEmpty()) ? null :
-          preceding_words.get(preceding_words.size() - 1));
+      query_suggestions(word, sentence_start, previous_word);
     Logs.debug("NextWord: routing emptyToken=" + (word.length() == 0)
         + " precedingWordCount=" + preceding_words.size()
         + " controllerPresent=" + (_prediction_controller != null)
@@ -164,6 +169,60 @@ public final class Suggestions
       suggestions[i] = candidates.get(i).text();
       types[i] = CandidateType.NEXT_WORD;
     }
+    apply_candidate_case(suggestions, _candidate_case);
+    count = count_suggestions(suggestions);
+  }
+
+  /** The words that the user types after an other or [null] if disabled. They
+      are not shown in the editors that must not be learned from. */
+  private WordSequences word_sequences()
+  {
+    return (_config != null && _config.use_word_sequences()
+        && _config.editor_config != null && _config.editor_config.allow_learning)
+      ? WordSequences.instance() : null;
+  }
+
+  /** Add the words that the user types after [previous_word] to the
+      [predictions]. Words that were typed only once come last. */
+  private List<PredictionCandidate> add_learned(String previous_word,
+      List<PredictionCandidate> predictions)
+  {
+    WordSequences sequences = word_sequences();
+    if (sequences == null || previous_word == null)
+      return predictions;
+    List<PredictionCandidate> results = new ArrayList<PredictionCandidate>();
+    List<String> texts = new ArrayList<String>();
+    for (String w : sequences.followers(previous_word, true))
+      texts.add(w);
+    for (PredictionCandidate c : predictions)
+      if (!contains_ignore_case(texts, c.text()))
+        texts.add(c.text());
+    for (String w : sequences.followers(previous_word, false))
+      if (!contains_ignore_case(texts, w))
+        texts.add(w);
+    for (String text : texts)
+      results.add(new PredictionCandidate(text, 0));
+    return results;
+  }
+
+  private static boolean contains_ignore_case(List<String> words, String word)
+  {
+    for (String w : words)
+      if (w.equalsIgnoreCase(word))
+        return true;
+    return false;
+  }
+
+  /** Only suggest words that are likely in this context. */
+  private void query_followers(String typed_word, String previous_word)
+  {
+    clear();
+    List<String> words = longer_words(followers_of(previous_word),
+        apply_substitutions(typed_word));
+    for (int i = 0; i < words.size() && i < MAX_COUNT; i++)
+      suggestions[i] = words.get(i);
+    if (Character.isUpperCase(typed_word.charAt(0)))
+      capitalize_results(suggestions);
     apply_candidate_case(suggestions, _candidate_case);
     count = count_suggestions(suggestions);
   }
@@ -212,10 +271,15 @@ public final class Suggestions
       // Disable corrections for small words
       List<String> corrections = (word.length() < 3 || i + 1 >= MAX_COUNT) ?
         Collections.<String>emptyList() : find_corrections(dict, word, i == 0);
-      for (String result : merge_candidates(dict, completions, corrections))
+      for (String result : merge_candidates(dict, completions, corrections,
+            learned_followers(previous_word)))
         if (i < MAX_COUNT && !already_in(suggestions, i, result))
           suggestions[i++] = result;
     }
+    else if (previous_word != null)
+      for (String result : longer_words(followers_of(previous_word), word))
+        if (i < MAX_COUNT)
+          suggestions[i++] = result;
     boolean typed_word_is_personal = false;
     if (_config.user_dictionary_enabled && UserDictionary.instance() != null)
     {
@@ -261,9 +325,9 @@ public final class Suggestions
   }
 
   /** Completions come first unless a correction is much more frequent. Both
-      lists stay in order. */
+      lists stay in order. Completions that are [learned] are always first. */
   List<String> merge_candidates(Cdict dict, List<String> completions,
-      List<String> corrections)
+      List<String> corrections, List<String> learned)
   {
     int advantage = (_prediction_controller != null) ?
       COMPLETION_ADVANTAGE_RANKED : COMPLETION_ADVANTAGE;
@@ -272,7 +336,7 @@ public final class Suggestions
     for (String completion : completions)
     {
       int score = frequency(dict, completion) + advantage;
-      while (next < corrections.size()
+      while (next < corrections.size() && !learned.contains(completion)
           && frequency(dict, corrections.get(next)) > score)
         results.add(corrections.get(next++));
       results.add(completion);
@@ -313,7 +377,7 @@ public final class Suggestions
           public int compare(String a, String b)
           { return scores.get(b).compareTo(scores.get(a)); }
         });
-    if (!ranked || previous_word == null)
+    if (previous_word == null)
       return results;
     List<String> in_context = longer_words(followers_of(previous_word), word);
     results.removeAll(in_context);
@@ -334,9 +398,33 @@ public final class Suggestions
     return results;
   }
 
-  /** The previous word might be capitalized because it started a sentence. */
+  /** Words that the user often types after [previous_word]. */
+  private List<String> learned_followers(String previous_word)
+  {
+    WordSequences sequences = word_sequences();
+    return (sequences == null || previous_word == null) ?
+      Collections.<String>emptyList() : sequences.followers(previous_word, true);
+  }
+
   private List<String> followers_of(String previous_word)
   {
+    List<String> results = new ArrayList<String>(learned_followers(previous_word));
+    for (String w : predicted_followers(previous_word))
+      if (!contains_ignore_case(results, w))
+        results.add(w);
+    WordSequences sequences = word_sequences();
+    if (sequences != null)
+      for (String w : sequences.followers(previous_word, false))
+        if (!contains_ignore_case(results, w))
+          results.add(w);
+    return results;
+  }
+
+  /** The previous word might be capitalized because it started a sentence. */
+  private List<String> predicted_followers(String previous_word)
+  {
+    if (_prediction_controller == null)
+      return Collections.<String>emptyList();
     if (previous_word.equals(_followers_word))
       return _followers;
     List<String> followers = new ArrayList<String>();

@@ -44,6 +44,7 @@ import juloo.keyboard2.suggestions.CandidatesView;
 import juloo.keyboard2.suggestions.InlineAutofillView;
 import juloo.keyboard2.suggestions.Suggestions;
 import juloo.keyboard2.suggestions.UserDictionary;
+import juloo.keyboard2.suggestions.WordSequences;
 import juloo.keyboard2.prediction.EditorPredictionPolicy;
 import juloo.keyboard2.prediction.ProductionPredictionPack;
 import juloo.keyboard2.prediction.LatinimeDictionary;
@@ -329,6 +330,7 @@ public class Keyboard2 extends InputMethodService
     _config.refresh_special_layout(getResources());
     set_layout(_config.current_layout());
     rebuild_prediction_controller(info);
+    refresh_word_sequences(); // Might have failed before the device was unlocked
     _keyeventhandler.started();
     setInputView(_keyboard_container_view);
     Logs.debug_startup_input_view(info, _config);
@@ -535,19 +537,40 @@ public class Keyboard2 extends InputMethodService
     if (_suggestions != null)
       _suggestions.set_prediction_controller(null);
     _keyboard_layout_view.reset();
-    save_user_dictionary();
+    _keyeventhandler.finished();
+    save_learned_words();
   }
 
-  /** Write the usage of the personal words without delaying the keyboard. */
-  private void save_user_dictionary()
+  /** Write what was learned from the user without delaying the keyboard. */
+  private void save_learned_words()
   {
     final UserDictionary dictionary = UserDictionary.instance();
-    if (dictionary == null)
-      return;
+    final WordSequences sequences = WordSequences.instance();
+    Runnable save = () -> {
+      if (dictionary != null)
+        dictionary.flush();
+      // The sequences might have been deleted in the meantime.
+      if (sequences != null && sequences == WordSequences.instance())
+        sequences.flush();
+    };
     if (_prediction_executor.isShutdown()) // Called during [onDestroy]
-      dictionary.flush();
+      save.run();
     else
-      _prediction_executor.execute(() -> dictionary.flush());
+      _prediction_executor.execute(save);
+  }
+
+  /** Load the word sequences or delete them if the option is turned off. */
+  private void refresh_word_sequences()
+  {
+    final boolean enabled = _config.learn_word_sequences;
+    if (enabled && WordSequences.instance() != null)
+      return;
+    _prediction_executor.execute(() -> {
+      if (enabled)
+        WordSequences.load(this);
+      else
+        WordSequences.delete(this);
+    });
   }
 
   @Override
@@ -556,6 +579,8 @@ public class Keyboard2 extends InputMethodService
     refresh_config();
     if (_key.equals("next_word_predictions_enabled"))
       rebuild_prediction_controller(getCurrentInputEditorInfo());
+    if (_key.equals("learn_word_sequences"))
+      refresh_word_sequences();
     set_layout(_config.current_layout());
   }
 

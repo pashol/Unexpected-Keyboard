@@ -13,6 +13,7 @@ import java.util.List;
 import juloo.cdict.Cdict;
 import juloo.keyboard2.suggestions.Suggestions;
 import juloo.keyboard2.suggestions.UserDictionary;
+import juloo.keyboard2.suggestions.WordSequences;
 
 public final class KeyEventHandler
   implements Config.IKeyEventHandler,
@@ -49,6 +50,11 @@ public final class KeyEventHandler
   /** If not [null], receives what is typed instead of the editor. */
   TextCapture _capture = null;
 
+  /** The last two words that were typed. Learned when the user continues
+      without correcting them, see [learn_sequence]. */
+  String _sequence_previous = null;
+  String _sequence_word = null;
+
   public KeyEventHandler(Config conf, IReceiver recv, Suggestions sg)
   {
     _config = conf;
@@ -61,9 +67,16 @@ public final class KeyEventHandler
     _typedword = new CurrentlyTypedWord(handler, this);
   }
 
+  /** Editing is about to stop. */
+  public void finished()
+  {
+    commit_sequence();
+  }
+
   /** Editing just started. */
   public void started()
   {
+    _sequence_word = null;
     InputConnection ic = _recv.getCurrentInputConnection();
     _autocap.started(_config, ic);
     _suggestions.started();
@@ -131,6 +144,9 @@ public final class KeyEventHandler
   {
     if (newSelStart != _typedword._cursor || newSelStart != newSelEnd)
       _auto_space_inserted = false;
+    // Messaging apps clear the text after sending the message.
+    if (oldSelStart > 0 && newSelStart == 0 && newSelEnd == 0)
+      learn_last_sequence();
     _autocap.selection_updated(oldSelStart, newSelStart);
     _typedword.selection_updated(oldSelStart, newSelStart, newSelEnd);
   }
@@ -182,8 +198,17 @@ public final class KeyEventHandler
     {
       case Char: send_text(String.valueOf(key.getChar())); break;
       case String: send_text(key.getString()); break;
-      case Event: _recv.handle_event_key(key.getEvent()); break;
-      case Keyevent: send_key_down_up(key.getKeyevent()); break;
+      case Event:
+        if (key.getEvent() == KeyValue.Event.ACTION)
+          learn_last_sequence();
+        _recv.handle_event_key(key.getEvent());
+        break;
+      case Keyevent:
+        if (key.getKeyevent() == KeyEvent.KEYCODE_ENTER)
+          learn_last_sequence();
+        else if (key.getKeyevent() == KeyEvent.KEYCODE_DEL)
+          _sequence_word = null;
+        send_key_down_up(key.getKeyevent()); break;
       case Modifier: break;
       case Editing: handle_editing_key(key.getEditing()); break;
       case Compose_pending: _recv.set_compose_pending(true); break;
@@ -224,6 +249,7 @@ public final class KeyEventHandler
     boolean add_space = (_config == null || _config.suggestions_add_space)
       && !is_space_after_typed_word();
     learn_entered_suggestion(text);
+    learn_sequence(text);
     replace_suggestion(add_space ? text + " " : text, false);
     last_replaced_word = null;
     last_replacement = null;
@@ -271,6 +297,7 @@ public final class KeyEventHandler
     InputConnection conn = _recv.getCurrentInputConnection();
     if (conn == null)
       return;
+    learn_sequence(text);
     conn.beginBatchEdit();
     try
     {
@@ -508,7 +535,7 @@ public final class KeyEventHandler
       case REPLACE: send_context_menu_action(android.R.id.replaceText); break;
       case ASSIST: send_context_menu_action(android.R.id.textAssist); break;
       case AUTOFILL: send_context_menu_action(android.R.id.autofill); break;
-      case DELETE_WORD: send_key_down_up(KeyEvent.KEYCODE_DEL, KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON); break;
+      case DELETE_WORD: _sequence_word = null; send_key_down_up(KeyEvent.KEYCODE_DEL, KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON); break;
       case FORWARD_DELETE_WORD: send_key_down_up(KeyEvent.KEYCODE_FORWARD_DEL, KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON); break;
       case SELECTION_CANCEL: cancel_selection(); break;
       case SPACE_BAR: handle_space_bar(); break;
@@ -784,8 +811,11 @@ public final class KeyEventHandler
         && _suggestions.types[0] == Suggestions.CandidateType.COMPLETION
         && changes_typed_word(_suggestions.suggestions[0], _typedword.get())
         && !_typedword.is_selection_not_empty()
-        && _typedword.cursor_relative() == 0)
+        && _typedword.cursor_relative() == 0
+        // Words of one letter are only completed explicitly.
+        && _typedword.get().length() != 1)
     {
+      learn_sequence(_suggestions.suggestions[0]);
       replace_suggestion(_suggestions.suggestions[0] + " ", true);
       _auto_space_inserted = true;
     }
@@ -815,6 +845,7 @@ public final class KeyEventHandler
   /** Undo the last autocorrect. */
   void handle_backspace()
   {
+    _sequence_word = null;
     _auto_space_inserted = false;
     if (_last_action == LastAction.SUGGESTION_ENTERED
         && last_replaced_word != null && last_replacement != null
@@ -865,6 +896,9 @@ public final class KeyEventHandler
 
   void learn_typed_word(String delimiter)
   {
+    if (delimiter.length() > 0
+        && !CurrentlyTypedWord.is_word_char(delimiter.codePointAt(0)))
+      learn_sequence(_typedword.get());
     refresh_typing_config_from_config();
     if (_config != null && !_config.editor_config.allow_learning)
     {
@@ -876,6 +910,39 @@ public final class KeyEventHandler
     learn_word(UserDictionary.instance(), _user_dictionary_enabled,
         is_in_main_dictionary(word), word, delimiter, _learn_undone_autocomplete);
     _learn_undone_autocomplete = false;
+  }
+
+  /** [word] is being entered in place of the typed word. It is learned later in
+      case it's corrected with backspace or if autocomplete is undone. Must be
+      called before the text is changed. */
+  void learn_sequence(String word)
+  {
+    if (word.length() == 0 || _evaluating_macro)
+      return;
+    commit_sequence();
+    _sequence_previous = _typedword.previous_word();
+    _sequence_word = (_sequence_previous == null) ? null : word;
+  }
+
+  /** No separator is typed after the last word of a message. */
+  void learn_last_sequence()
+  {
+    learn_sequence(_typedword.get());
+    commit_sequence();
+  }
+
+  void commit_sequence()
+  {
+    String word = _sequence_word;
+    _sequence_word = null;
+    if (word == null || _config == null || !_config.editor_config.allow_learning
+        || !_config.use_word_sequences())
+      return;
+    WordSequences sequences = WordSequences.instance();
+    UserDictionary dictionary = UserDictionary.instance();
+    if (sequences != null)
+      sequences.record(_sequence_previous, word, is_in_main_dictionary(word)
+          || (dictionary != null && dictionary.contains(word)));
   }
 
   /** The user tapped a suggestion. Must be called before the typed word is

@@ -10,6 +10,7 @@ import java.lang.reflect.Proxy;
 import org.junit.Test;
 import juloo.keyboard2.suggestions.Suggestions;
 import juloo.keyboard2.suggestions.UserDictionary;
+import juloo.keyboard2.suggestions.WordSequences;
 import static org.junit.Assert.*;
 
 public class KeyEventHandlerTest
@@ -835,5 +836,129 @@ public class KeyEventHandlerTest
     }
 
     String text() { return text.toString(); }
+  }
+
+  WordSequencesFixture sequences_fixture(String text) throws Exception
+  {
+    return new WordSequencesFixture(text);
+  }
+
+  /** An editor with word sequences enabled and no dictionary. Words are learned
+      the second time. */
+  class WordSequencesFixture
+  {
+    final FakeInputConnection connection;
+    final Config config;
+    final KeyEventHandler handler;
+
+    WordSequencesFixture(String text) throws Exception
+    {
+      set_user_dictionary_instance(null);
+      File file = new File(java.nio.file.Files.createTempDirectory("seq").toFile(), "s");
+      java.lang.reflect.Constructor<WordSequences> constructor =
+        WordSequences.class.getDeclaredConstructor(File.class,
+            Class.forName("juloo.keyboard2.suggestions.UserDictionary$Clock"));
+      constructor.setAccessible(true);
+      java.lang.reflect.Field clock = UserDictionary.class.getDeclaredField("SYSTEM_CLOCK");
+      clock.setAccessible(true);
+      set_instance(constructor.newInstance(file, clock.get(null)));
+      connection = new FakeInputConnection(text);
+      config = config_with_initial_text(text, "");
+      config.suggestions = true;
+      config.next_word_predictions_enabled = true;
+      config.learn_word_sequences = true;
+      config.editor_config.allow_learning = true;
+      config.editor_config.should_show_candidates_view = true;
+      handler = started_handler(connection, config);
+    }
+
+    void set_instance(WordSequences s) throws Exception
+    {
+      java.lang.reflect.Field field = WordSequences.class.getDeclaredField("_instance");
+      field.setAccessible(true);
+      field.set(null, s);
+    }
+
+    String learned(String previous)
+    {
+      handler.finished();
+      return WordSequences.instance().followers(previous, true).toString();
+    }
+  }
+
+  @Test
+  public void learns_and_suggests_word_sequences() throws Exception
+  {
+    WordSequencesFixture f = sequences_fixture("");
+    try
+    {
+      type(f.handler, "en schöne abig, en schöne abig. Sali en ");
+      assertEquals("[abig]", f.learned("schöne"));
+      assertEquals("[schöne]", f.learned("en"));
+      assertEquals("[]", f.learned("abig"));
+      assertEquals("schöne", f.handler._suggestions.suggestions[0]);
+      assertEquals(Suggestions.CandidateType.NEXT_WORD, f.handler._suggestions.types[0]);
+      type(f.handler, "s");
+      assertEquals("schöne", f.handler._suggestions.suggestions[0]);
+      type(f.handler, "c");
+      assertEquals("schöne", f.handler._suggestions.suggestions[0]);
+      // Not shown nor learned in private editors
+      f.config.editor_config.allow_learning = false;
+      type(f.handler, "h");
+      assertEquals(0, f.handler._suggestions.count);
+      type(f.handler, "luss en schluss ");
+      assertEquals("[schöne]", f.learned("en"));
+    }
+    finally { f.set_instance(null); }
+  }
+
+  @Test
+  public void one_letter_is_not_completed_by_the_space_bar() throws Exception
+  {
+    WordSequencesFixture f = sequences_fixture("");
+    try
+    {
+      type(f.handler, "en schöne en schöne en s");
+      f.handler._space_bar_auto_complete = true;
+      f.handler.handle_space_bar();
+      assertTrue(f.connection.text(), f.connection.text().endsWith("en s "));
+    }
+    finally { f.set_instance(null); }
+  }
+
+  @Test
+  public void corrected_words_are_not_learned_in_sequences() throws Exception
+  {
+    WordSequencesFixture f = sequences_fixture("");
+    try
+    {
+      for (int i = 0; i < 2; i++)
+      {
+        type(f.handler, "en schone ");
+        f.handler.handle_backspace();
+        f.handler._typedword.set_current_word("en ");
+        type(f.handler, "schöne ");
+      }
+      assertEquals("[schöne]", f.learned("en"));
+    }
+    finally { f.set_instance(null); }
+  }
+
+  @Test
+  public void last_word_is_learned_when_the_message_is_sent() throws Exception
+  {
+    WordSequencesFixture f = sequences_fixture("");
+    try
+    {
+      type(f.handler, "bis morn");
+      f.handler.key_up(KeyValue.getKeyByName("action"), Pointers.Modifiers.EMPTY);
+      f.handler._typedword.set_current_word("");
+      // Sent with a button of the app, which clears the text.
+      type(f.handler, "bis morn");
+      f.handler._typedword._enabled = false; // Can't query the editor
+      f.handler.selection_updated(8, 0, 0);
+      assertEquals("[morn]", f.learned("bis"));
+    }
+    finally { f.set_instance(null); }
   }
 }

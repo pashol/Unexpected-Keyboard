@@ -64,7 +64,7 @@ public final class UserDictionary
       _instance = new UserDictionary(new File(context.getFilesDir(), "user_words.txt"));
   }
 
-  private static boolean is_storage_unlocked(Context context)
+  static boolean is_storage_unlocked(Context context)
   {
     if (VERSION.SDK_INT < 24)
       return true;
@@ -79,10 +79,7 @@ public final class UserDictionary
 
   UserDictionary(File file)
   {
-    this(file, new Clock()
-        {
-          public long now() { return System.currentTimeMillis(); }
-        });
+    this(file, SYSTEM_CLOCK);
   }
 
   UserDictionary(File file, Clock clock)
@@ -494,13 +491,18 @@ public final class UserDictionary
     public long now();
   }
 
+  static final Clock SYSTEM_CLOCK = new Clock()
+  {
+    public long now() { return System.currentTimeMillis(); }
+  };
+
   private static final Comparator<Entry> ALPHABETICAL = new Comparator<Entry>()
   {
     public int compare(Entry a, Entry b)
     { return String.CASE_INSENSITIVE_ORDER.compare(a.word, b.word); }
   };
 
-  private static final class Entry
+  static final class Entry
   {
     final String word;
     /** Number of uses, decreasing over time. Relative to [last_used]. */
@@ -533,17 +535,23 @@ public final class UserDictionary
       String word = valid_word(fields[0]);
       if (word == null)
         return null;
-      if (fields.length == 3)
-        try
-        {
-          boolean pending = fields[1].equals(PENDING_MARK);
-          double score = pending ? 1. : Double.parseDouble(fields[1]);
-          long last_used = Long.parseLong(fields[2]);
-          if (score >= 0. && score < Double.POSITIVE_INFINITY)
-            return new Entry(word, score, last_used, pending);
-        }
-        catch (NumberFormatException e) { }
-      return new Entry(word, 0., 0, false);
+      Entry e = (fields.length == 3) ? of_usage(word, fields[1], fields[2]) : null;
+      return (e != null) ? e : new Entry(word, 0., 0, false);
+    }
+
+    /** Returns [null] if the usage is invalid. */
+    static Entry of_usage(String word, String score_field, String last_used_field)
+    {
+      try
+      {
+        boolean pending = score_field.equals(PENDING_MARK);
+        double score = pending ? 1. : Double.parseDouble(score_field);
+        long last_used = Long.parseLong(last_used_field);
+        if (score >= 0. && score < Double.POSITIVE_INFINITY)
+          return new Entry(word, score, last_used, pending);
+      }
+      catch (NumberFormatException e) { }
+      return null;
     }
   }
 }

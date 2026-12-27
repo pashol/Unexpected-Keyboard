@@ -522,4 +522,17 @@ public class CurrentlyTypedWordTest
     assertEquals(Collections.emptyList(),
         CurrentlyTypedWord.preceding_words_for_next_word("abe ges", true, true, "ges"));
   }
+
+  @Test
+  public void previous_word_is_in_the_same_sentence()
+  {
+    assertEquals("habe", CurrentlyTypedWord.previous_word("ich habe ges", false, "ges"));
+    assertEquals("habe", CurrentlyTypedWord.previous_word("ich habe ", false, ""));
+    assertEquals("danke", CurrentlyTypedWord.previous_word("danke, ich", false, "ich"));
+    for (String s : new String[] { "Ende. ich", "Wo? ich", "Zeile\nich", "ich", " ich",
+      "E-ich", "\uD83D\uDE00 ich", "" })
+      assertNull(s, CurrentlyTypedWord.previous_word(s, false, "ich"));
+    assertNull(CurrentlyTypedWord.previous_word("abe ges", true, "ges"));
+    assertEquals("habe", CurrentlyTypedWord.previous_word("h habe ges", true, "ges"));
+  }
 }

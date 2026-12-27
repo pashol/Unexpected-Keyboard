@@ -337,6 +337,12 @@ public final class Config extends ConfigPrefs
     }
   }
 
+  /** Whether to use and learn which words the user types after an other. */
+  public boolean use_word_sequences()
+  {
+    return next_word_predictions_enabled && learn_word_sequences;
+  }
+
   private static Config _globalConfig = null;
 
   public static void initGlobalConfig(SharedPreferences prefs, Resources res,

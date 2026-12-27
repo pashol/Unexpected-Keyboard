@@ -513,8 +513,13 @@ public class SuggestionsTest
     // "Sucht" is more frequent than the completions but not enough.
     assertEquals(Arrays.asList("nicht", "nüchtern", "nüchterne", "Sucht"),
         suggestions.merge_candidates(null, Arrays.asList("nüchtern", "nüchterne"),
-          Arrays.asList("nicht", "Sucht")));
+          Arrays.asList("nicht", "Sucht"), Collections.<String>emptyList()));
+    // The user often types "nüchtern" in this context.
+    assertEquals(Arrays.asList("nüchtern", "nicht", "nüchterne", "Sucht"),
+        suggestions.merge_candidates(null, Arrays.asList("nüchtern", "nüchterne"),
+          Arrays.asList("nicht", "Sucht"), Arrays.asList("nüchtern")));
     assertEquals(Arrays.asList("nicht"), suggestions.merge_candidates(null,
-          Collections.<String>emptyList(), Arrays.asList("nicht")));
+          Collections.<String>emptyList(), Arrays.asList("nicht"),
+          Collections.<String>emptyList()));
   }
 }

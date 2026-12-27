@@ -443,6 +443,38 @@ public final class CurrentlyTypedWord
     return words;
   }
 
+  /** The word before the word being typed or [null] if they are not in the same
+      sentence. */
+  String previous_word()
+  {
+    if (_has_selection || _w_cursor != 0 || !_context_known)
+      return null;
+    return previous_word(_text_before_cursor, _context_ambiguous, _w.toString());
+  }
+
+  static String previous_word(String context, boolean context_ambiguous,
+      String composing_word)
+  {
+    if (!context.endsWith(composing_word))
+      return null;
+    int end = context.length() - composing_word.length();
+    boolean separated = false;
+    while (end > 0 && !is_word_char(context.codePointBefore(end)))
+    {
+      char c = context.charAt(end - 1);
+      if (c == '\n' || (!Character.isWhitespace(c) && ",\"()«»„“”".indexOf(c) < 0))
+        return null;
+      separated |= Character.isWhitespace(c);
+      end--;
+    }
+    int start = end;
+    while (start > 0 && is_word_char(context.codePointBefore(start)))
+      start -= Character.charCount(context.codePointBefore(start));
+    if (!separated || start == end || (start == 0 && context_ambiguous))
+      return null;
+    return context.substring(start, end);
+  }
+
   /** End of the possibly truncated word at the start of [context]. */
   static int truncated_word_end(String context)
   {
