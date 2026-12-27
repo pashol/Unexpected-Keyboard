@@ -1,7 +1,15 @@
 # Touch-Aware Typing Accuracy Design
 
+> **Superseded (2026-12-27): do not implement.** A review against the current
+> code found that text-only requests without keyboard geometry would crash the
+> native decoder, that putting the typed word first conflicts with space bar
+> autocomplete, that personal words would be lost, and that the benchmark
+> assumes impossible taps. The proposed replacement combines tap positions with
+> the existing `cdict` and personal dictionaries instead of LatinIME. Its design
+> is not written yet.
+
 **Date:** 2026-08-26
-**Status:** Approved
+**Status:** Superseded
 **Target:** `Unexpected-Keyboard-upstream-port`
 
 ## Goal

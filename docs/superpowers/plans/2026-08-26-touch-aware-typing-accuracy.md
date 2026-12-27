@@ -1,5 +1,13 @@
 # Touch-Aware Typing Accuracy Implementation Plan
 
+> **Superseded (2026-12-27): do not implement.** A review against the current
+> code found that text-only requests without keyboard geometry would crash the
+> native decoder, that putting the typed word first conflicts with space bar
+> autocomplete, that personal words would be lost, and that the benchmark
+> assumes impossible taps. The proposed replacement combines tap positions with
+> the existing `cdict` and personal dictionaries instead of LatinIME. Its design
+> is not written yet.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Improve explicit current-word suggestions for neighboring-key tap errors by combining literal text, fixed keyboard geometry, tap coordinates, and the existing offline LatinIME language packs.
