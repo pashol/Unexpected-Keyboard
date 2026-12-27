@@ -23,13 +23,15 @@ import android.widget.LinearLayout;
 import java.util.AbstractMap.SimpleEntry;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import juloo.cdict.Cdict;
 import juloo.keyboard2.dict.Dictionaries;
 import juloo.keyboard2.dict.DictionariesActivity;
@@ -57,6 +59,13 @@ public class Keyboard2 extends InputMethodService
   private KeyEventHandler _keyeventhandler;
   private final PredictionSessionController _prediction_session =
       new PredictionSessionController();
+  /** Installed prediction dictionaries by language tag. Values are [null] for
+      languages that are not supported. */
+  private final Map<String, File> _prediction_files = new HashMap<String, File>();
+  /** Incremented when the result of a pending installation becomes obsolete. */
+  private int _prediction_generation = 0;
+  private final ExecutorService _prediction_executor =
+      Executors.newSingleThreadExecutor();
   /** If not 'null', the layout to use instead of [_config.current_layout]. */
   private KeyboardData _currentSpecialLayout;
   /** Layout associated with the currently selected locale. Not 'null'. */
@@ -165,6 +174,10 @@ public class Keyboard2 extends InputMethodService
 
   @Override
   public void onDestroy() {
+    _prediction_generation++;
+    _prediction_executor.shutdown();
+    DirectBootAwarePreferences.get_shared_preferences(this)
+      .unregisterOnSharedPreferenceChangeListener(this);
     _prediction_session.close();
     super.onDestroy();
 
@@ -234,6 +247,7 @@ public class Keyboard2 extends InputMethodService
     int prev_theme = _config.theme;
     _config.refresh(getResources(), _foldStateTracker.isUnfolded(), _dictionaries);
     refresh_current_dictionary();
+    UserDictionary.init(this); // Might have failed before the device was unlocked
     // Refreshing the theme config requires re-creating the views
     if (prev_theme != _config.theme)
     {
@@ -279,73 +293,78 @@ public class Keyboard2 extends InputMethodService
     Logs.debug_startup_input_view(info, _config);
   }
 
-  private PredictionEngineController create_prediction_controller(EditorInfo info)
+  /** Language tag of the predictions to use for the given editor. [null] if
+      predictions are disabled. */
+  private String prediction_language(EditorInfo info)
   {
     boolean enabled = _config.next_word_predictions_enabled;
-    boolean input_allowed = EditorPredictionPolicy.allow_next_word(info.inputType);
+    boolean input_allowed = info != null
+      && EditorPredictionPolicy.allow_next_word(info.inputType);
     DeviceLocales.Loc locale = _config.device_locales.default_;
-    boolean locale_present = locale != null;
-    ProductionPredictionPack prediction_pack = null;
-    try
-    {
-      prediction_pack = locale_present ? ProductionPredictionPack.load(getAssets(), locale.lang_tag) : null;
-    }
-    catch (IOException e) {}
-    boolean locale_supported = prediction_pack != null;
     Logs.debug("NextWord: controller enabled=" + enabled
         + " inputAllowed=" + input_allowed
-        + " localePresent=" + locale_present
-        + " localeSupported=" + locale_supported
-        + (locale_supported ? " language="
-            + java.util.Locale.forLanguageTag(locale.lang_tag).getLanguage() : ""));
-    if (!enabled || !input_allowed || !locale_present || !locale_supported)
-      return null;
-    try
-    {
-      return new PredictionEngineController(true,
-          LatinimeDictionary.open(copy_prediction_dictionary(prediction_pack)), EMPTY_PREDICTION_ENGINE);
-    }
-    catch (IOException | RuntimeException e)
-    {
-      // A missing or invalid optional pack leaves this input session on legacy behavior.
-      return null;
-    }
-  }
-
-  private File copy_prediction_dictionary(ProductionPredictionPack pack) throws IOException
-  {
-    if (!ProductionPredictionPack.matches_sha256(getAssets(), pack))
-      throw new IOException("Prediction dictionary hash does not match its manifest");
-    File directory = new File(getFilesDir(), "prediction");
-    if (!directory.isDirectory() && !directory.mkdirs())
-      throw new IOException("Unable to create prediction directory");
-    File destination = new File(directory, pack.dictionary_asset());
-    File temporary = new File(directory, pack.dictionary_asset() + ".tmp");
-    InputStream input = getAssets().open("latinime/packs/" + pack.dictionary_asset(),
-        AssetManager.ACCESS_STREAMING);
-    FileOutputStream output = new FileOutputStream(temporary);
-    try
-    {
-      byte[] buffer = new byte[8192];
-      int count;
-      while ((count = input.read(buffer)) != -1)
-        output.write(buffer, 0, count);
-      output.getFD().sync();
-    }
-    finally
-    {
-      output.close();
-      input.close();
-    }
-    if (!temporary.renameTo(destination))
-      throw new IOException("Unable to install prediction dictionary");
-    return destination;
+        + " localePresent=" + (locale != null));
+    return (enabled && input_allowed && locale != null) ? locale.lang_tag : null;
   }
 
   private void rebuild_prediction_controller(EditorInfo info)
   {
-    _prediction_session.replace(info == null ? null : create_prediction_controller(info));
-    PredictionEngineController controller = _prediction_session.controller();
+    final int generation = ++_prediction_generation;
+    set_prediction_controller(null);
+    final String lang = prediction_language(info);
+    if (lang == null)
+      return;
+    if (_prediction_files.containsKey(lang))
+    {
+      set_prediction_controller(open_prediction_controller(lang));
+      return;
+    }
+    // Installing the dictionary is slow, don't delay the keyboard.
+    final AssetManager assets = getAssets();
+    final File directory = new File(getFilesDir(), "prediction");
+    _prediction_executor.execute(() -> {
+      final File file;
+      try
+      {
+        ProductionPredictionPack pack = ProductionPredictionPack.load(assets, lang);
+        file = (pack == null) ? null : pack.install(assets, directory);
+      }
+      // A missing or invalid optional pack leaves this input session on legacy
+      // behavior.
+      catch (IOException | RuntimeException e) { return; }
+      _handler.post(() -> {
+        _prediction_files.put(lang, file);
+        // Ignore if the editor or the language changed in the meantime.
+        if (generation != _prediction_generation)
+          return;
+        set_prediction_controller(open_prediction_controller(lang));
+        _keyeventhandler.refresh_suggestions();
+      });
+    });
+  }
+
+  private PredictionEngineController open_prediction_controller(String lang)
+  {
+    File file = _prediction_files.get(lang);
+    if (file == null) // Language not supported
+      return null;
+    try
+    {
+      return new PredictionEngineController(true, LatinimeDictionary.open(file),
+          EMPTY_PREDICTION_ENGINE);
+    }
+    catch (IOException | RuntimeException e)
+    {
+      // Install it again next time.
+      _prediction_files.remove(lang);
+      file.delete();
+      return null;
+    }
+  }
+
+  private void set_prediction_controller(PredictionEngineController controller)
+  {
+    _prediction_session.replace(controller);
     if (controller != null)
       controller.reset_session();
     _suggestions.set_prediction_controller(controller);
@@ -445,7 +464,7 @@ public class Keyboard2 extends InputMethodService
     refresh_candidates_view();
     _keyboard_layout_view.setKeyboard(current_layout());
     rebuild_prediction_controller(getCurrentInputEditorInfo());
-    _keyeventhandler.ime_subtype_changed();
+    _keyeventhandler.refresh_suggestions();
   }
 
   @Override
@@ -461,6 +480,7 @@ public class Keyboard2 extends InputMethodService
   public void onFinishInputView(boolean finishingInput)
   {
     super.onFinishInputView(finishingInput);
+    _prediction_generation++;
     _prediction_session.finish();
     if (_suggestions != null)
       _suggestions.set_prediction_controller(null);

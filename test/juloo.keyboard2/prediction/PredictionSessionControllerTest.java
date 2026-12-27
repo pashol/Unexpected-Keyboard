@@ -3,6 +3,8 @@ package juloo.keyboard2.prediction;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.IOException;
 import org.junit.Test;
 import static org.junit.Assert.*;
@@ -108,6 +110,32 @@ public class PredictionSessionControllerTest
       fail("Registry must be rejected");
     }
     catch (IOException expected) {}
+  }
+
+  @Test
+  public void installing_a_pack_verifies_it_and_removes_old_versions() throws Exception
+  {
+    File dir = new File(java.nio.file.Files.createTempDirectory("packs").toFile(), "prediction");
+    String sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"; // "abc"
+    File installed = ProductionPredictionPack.installed_file(dir, "de.dict", sha256);
+    try
+    {
+      ProductionPredictionPack.install(new ByteArrayInputStream("abd".getBytes("UTF-8")),
+          installed, sha256);
+      fail("Corrupted dictionary must be rejected");
+    }
+    catch (IOException expected) {}
+    assertEquals(0, dir.list().length);
+
+    ProductionPredictionPack.install(new ByteArrayInputStream("abc".getBytes("UTF-8")),
+        installed, sha256);
+    File other = ProductionPredictionPack.installed_file(dir, "de-CH.dict", sha256);
+    File old = ProductionPredictionPack.installed_file(dir, "de.dict", sixty_four_zeros());
+    File legacy = new File(dir, "de.dict");
+    assertTrue(other.createNewFile() && old.createNewFile() && legacy.createNewFile());
+    ProductionPredictionPack.remove_old_versions(dir, "de.dict", installed);
+    assertTrue(installed.isFile() && other.isFile());
+    assertFalse(old.exists() || legacy.exists());
   }
 
   private static void assert_rejected_manifest(ProductionPredictionPack pack, String manifest)

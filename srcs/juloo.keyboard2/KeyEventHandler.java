@@ -39,6 +39,8 @@ public final class KeyEventHandler
   boolean _learn_undone_autocomplete = false;
   boolean _auto_space_after_punct = true;
   boolean _no_auto_space_after_punct = false;
+  /** Whether a key from a macro is being handled. Macros are typed verbatim. */
+  boolean _evaluating_macro = false;
   boolean _user_dictionary_enabled = false;
   Config _config;
   /** Remember the action that was handled. This is used by autocorrect. */
@@ -165,12 +167,25 @@ public final class KeyEventHandler
   @Override
   public void suggestion_entered(String text)
   {
-    replace_suggestion(text + " ", false);
+    boolean has_next_space = is_space_after_typed_word();
+    replace_suggestion(auto_space_text(text, has_next_space), false);
     last_replaced_word = null;
-    last_replacement_word_len = 0;
+    last_replacement = null;
     _last_action = LastAction.OTHER;
     _next_last_action = LastAction.OTHER;
-    _auto_space_inserted = true;
+    _auto_space_inserted = !has_next_space;
+  }
+
+  /** Whether the current word is already followed by a space. */
+  private boolean is_space_after_typed_word()
+  {
+    InputConnection conn = _recv.getCurrentInputConnection();
+    if (conn == null)
+      return false;
+    int word_end = -_typedword.cursor_relative();
+    CharSequence after = conn.getTextAfterCursor(word_end + 1, 0);
+    return after != null && after.length() > word_end
+      && after.charAt(word_end) == ' ';
   }
 
   private void replace_suggestion(String text, boolean undoable)
@@ -181,7 +196,7 @@ public final class KeyEventHandler
     if (undoable)
     {
       last_replaced_word = old;
-      last_replacement_word_len = text.length();
+      last_replacement = text;
       _next_last_action = LastAction.SUGGESTION_ENTERED;
     }
   }
@@ -210,7 +225,7 @@ public final class KeyEventHandler
       conn.endBatchEdit();
     }
     last_replaced_word = null;
-    last_replacement_word_len = 0;
+    last_replacement = null;
     _last_action = LastAction.OTHER;
     _next_last_action = LastAction.OTHER;
     _auto_space_inserted = true;
@@ -241,9 +256,9 @@ public final class KeyEventHandler
     _suggestions.currently_typed_word(word, sentence_start, preceding_words);
   }
 
-  public void ime_subtype_changed()
+  /** Refresh the suggestions immediately after dictionary changed. */
+  public void refresh_suggestions()
   {
-    // Refresh the suggestions immediately after dictionary changed.
     _suggestions.currently_typed_word(_typedword.get(),
         _typedword.sentence_start(), _typedword.preceding_words_for_next_word());
   }
@@ -355,7 +370,7 @@ public final class KeyEventHandler
   void send_text(String text)
   {
     refresh_typing_config_from_config();
-    boolean auto_space = should_auto_space_after_punctuation(
+    boolean auto_space = !_evaluating_macro && should_auto_space_after_punctuation(
         _auto_space_after_punct, _no_auto_space_after_punct, text);
     send_text(text, auto_space);
   }
@@ -366,14 +381,14 @@ public final class KeyEventHandler
     InputConnection conn = _recv.getCurrentInputConnection();
     if (conn == null)
       return;
-    if (should_remove_auto_space(_auto_space_inserted, text))
+    if (!_evaluating_macro && should_remove_auto_space(_auto_space_inserted, text))
     {
       CharSequence before = conn.getTextBeforeCursor(1, 0);
       if (before != null && before.length() == 1 && before.charAt(0) == ' ')
         replace_surrounding_text(1, 0, "");
       _auto_space_inserted = false;
     }
-    if (auto_space)
+    if (auto_space && !is_number_separator(conn.getTextBeforeCursor(1, 0), text))
     {
       CharSequence after = conn.getTextAfterCursor(1, 0);
       boolean has_next_space = after != null && after.length() > 0
@@ -613,8 +628,13 @@ public final class KeyEventHandler
       }
       else
       {
-        key_down(kv, false);
-        key_up(kv, mods);
+        _evaluating_macro = true;
+        try
+        {
+          key_down(kv, false);
+          key_up(kv, mods);
+        }
+        finally { _evaluating_macro = false; }
         mods = Pointers.Modifiers.EMPTY;
       }
       should_delay = wait_after_macro_key(kv);
@@ -681,14 +701,20 @@ public final class KeyEventHandler
       enter a suggestion (with the space bar or the candidates view) or [null]
       otherwise. */
   String last_replaced_word = null;
-  /** Length of the text before the cursor that should be replaced by
-      backspace. */
-  int last_replacement_word_len = 0;
+  /** Text entered in place of [last_replaced_word], that should be replaced by
+      backspace. Might be [null]. */
+  String last_replacement = null;
 
   /** Implement autocorrect when enabled in the settings. */
   void handle_space_bar()
   {
-    if (!should_autocomplete_space(_learn_undone_autocomplete))
+    if (is_redundant_space())
+    {
+      _auto_space_inserted = false;
+      // Pressing space cleared the automatic shift, compute it again.
+      if (_autocap._enabled) _autocap.typed("");
+    }
+    else if (!should_autocomplete_space(_learn_undone_autocomplete))
     {
       send_text(" ");
       _learn_undone_autocomplete = false;
@@ -706,14 +732,35 @@ public final class KeyEventHandler
       send_text(" ");
   }
 
+  /** Whether a space was just inserted automatically and pressing the space
+      bar shouldn't insert an other. This doesn't concern autocorrect, for which
+      the space was typed by the user. */
+  boolean is_redundant_space()
+  {
+    return _auto_space_inserted && !_evaluating_macro
+      && _last_action != LastAction.SUGGESTION_ENTERED
+      && is_text_before_cursor(" ");
+  }
+
+  boolean is_text_before_cursor(String text)
+  {
+    InputConnection conn = _recv.getCurrentInputConnection();
+    if (conn == null)
+      return false;
+    CharSequence before = conn.getTextBeforeCursor(text.length(), 0);
+    return before != null && text.contentEquals(before);
+  }
+
   /** Undo the last autocorrect. */
   void handle_backspace()
   {
     _auto_space_inserted = false;
     if (_last_action == LastAction.SUGGESTION_ENTERED
-        && last_replaced_word != null)
+        && last_replaced_word != null && last_replacement != null
+        // The cursor might have moved or the text changed since.
+        && is_text_before_cursor(last_replacement))
     {
-      replace_surrounding_text(last_replacement_word_len, 0, last_replaced_word);
+      replace_surrounding_text(last_replacement.length(), 0, last_replaced_word);
       last_replaced_word = null;
       _learn_undone_autocomplete = true;
     }
@@ -748,6 +795,11 @@ public final class KeyEventHandler
   void learn_typed_word(String delimiter)
   {
     refresh_typing_config_from_config();
+    if (_config != null && !_config.editor_config.allow_learning)
+    {
+      _learn_undone_autocomplete = false;
+      return;
+    }
     String word = _typedword.get();
     final Cdict dictionary = _config == null ? null : _config.current_dictionary;
     boolean known = dictionary != null && dictionary_knows_word(new WordLookup()
@@ -785,6 +837,14 @@ public final class KeyEventHandler
       boolean editor_excluded, String text)
   {
     return enabled && !editor_excluded && is_auto_spacing_punctuation(text);
+  }
+
+  /** Whether [text] might be part of a number or a time, eg. "3.14". */
+  static boolean is_number_separator(CharSequence before, String text)
+  {
+    return before != null && before.length() > 0
+      && Character.isDigit(before.charAt(before.length() - 1))
+      && text.length() == 1 && ".,:".indexOf(text.charAt(0)) >= 0;
   }
 
   static boolean should_remove_auto_space(boolean automatic_space, String text)

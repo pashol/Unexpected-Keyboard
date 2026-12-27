@@ -31,4 +31,23 @@ public class EditorConfigTest
     assertFalse(EditorConfig.no_auto_space_after_punct_for_input_type(
         InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_NORMAL));
   }
+
+  @Test
+  public void learning_is_denied_in_private_editors()
+  {
+    int text = android.text.InputType.TYPE_CLASS_TEXT;
+    assertTrue(EditorConfig.allow_learning_for_editor(text, 0));
+    assertFalse(EditorConfig.allow_learning_for_editor(text, android.view
+          .inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING));
+    int[] denied = {
+      android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD,
+      android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+      android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
+      android.text.InputType.TYPE_TEXT_VARIATION_URI,
+      android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+      android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+    };
+    for (int d : denied)
+      assertFalse(EditorConfig.allow_learning_for_editor(text | d, 0));
+  }
 }
