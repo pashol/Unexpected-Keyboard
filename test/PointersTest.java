@@ -64,6 +64,6 @@ public class PointersTest
     public void onPointerDown(KeyValue key, boolean is_swipe) {}
     public void onPointerUp(KeyValue key, Pointers.Modifiers modifiers) {}
     public void onPointerFlagsChanged(boolean should_vibrate) {}
-    public void onPointerHold(KeyValue key, Pointers.Modifiers modifiers) {}
+    public void onPointerHold(KeyValue key, Pointers.Modifiers modifiers, VibratorCompat.Mode mode) {}
   }
 }

@@ -19,6 +19,7 @@ public final class KeyEventHandler
              ClipboardHistoryService.ClipboardPasteCallback,
              CurrentlyTypedWord.Callback
 {
+  Config _config;
   IReceiver _recv;
   Autocapitalisation _autocap;
   Suggestions _suggestions;
@@ -42,15 +43,15 @@ public final class KeyEventHandler
   /** Whether a key from a macro is being handled. Macros are typed verbatim. */
   boolean _evaluating_macro = false;
   boolean _user_dictionary_enabled = false;
-  Config _config;
   /** Remember the action that was handled. This is used by autocorrect. */
   LastAction _last_action = null;
   LastAction _next_last_action = null;
   /** If not [null], receives what is typed instead of the editor. */
   TextCapture _capture = null;
 
-  public KeyEventHandler(IReceiver recv, Suggestions sg)
+  public KeyEventHandler(Config conf, IReceiver recv, Suggestions sg)
   {
+    _config = conf;
     _recv = recv;
     Handler handler = recv.getHandler();
     _autocap = new Autocapitalisation(handler,
@@ -61,18 +62,16 @@ public final class KeyEventHandler
   }
 
   /** Editing just started. */
-  public void started(Config conf)
+  public void started()
   {
     InputConnection ic = _recv.getCurrentInputConnection();
-    _autocap.started(conf, ic);
+    _autocap.started(_config, ic);
     _suggestions.started();
-    _typedword.started(conf, ic);
+    _typedword.started(_config, ic);
     _move_cursor_force_fallback =
-      conf.editor_config.should_move_cursor_force_fallback;
-    _space_bar_auto_complete = conf.space_bar_auto_complete;
-    _config = conf;
-    refresh_typing_config(conf.auto_space_after_punct,
-        conf.editor_config.no_auto_space_after_punct, conf.user_dictionary_enabled);
+      _config.editor_config.should_move_cursor_force_fallback;
+    _space_bar_auto_complete = _config.space_bar_auto_complete;
+    refresh_typing_config_from_config();
     _last_action = null;
     _auto_space_inserted = false;
     _learn_undone_autocomplete = false;
@@ -222,13 +221,14 @@ public final class KeyEventHandler
   @Override
   public void suggestion_entered(String text)
   {
-    boolean has_next_space = is_space_after_typed_word();
-    replace_suggestion(auto_space_text(text, has_next_space), false);
+    boolean add_space = (_config == null || _config.suggestions_add_space)
+      && !is_space_after_typed_word();
+    replace_suggestion(add_space ? text + " " : text, false);
     last_replaced_word = null;
     last_replacement = null;
     _last_action = LastAction.OTHER;
     _next_last_action = LastAction.OTHER;
-    _auto_space_inserted = !has_next_space;
+    _auto_space_inserted = add_space;
   }
 
   /** Whether the current word is already followed by a space. */
@@ -316,6 +316,11 @@ public final class KeyEventHandler
   {
     _suggestions.currently_typed_word(_typedword.get(),
         _typedword.sentence_start(), _typedword.preceding_words_for_next_word());
+  }
+
+  public void layout_changed(KeyboardData l)
+  {
+    _autocap.layout_changed(_config, l);
   }
 
   /** Update [_mods] to be consistent with the [mods], sending key events if

@@ -7,9 +7,13 @@ import static org.junit.Assert.*;
 public class AutocapitalisationTest
 {
   @Test
-  public void shifted_enter_refreshes_automatic_capitalization()
+  public void enter_and_backspace_refresh_automatic_capitalization()
   {
     assertTrue(Autocapitalisation.should_refresh_caps_mode_after_event(
-        KeyEvent.KEYCODE_ENTER, KeyEvent.META_SHIFT_ON));
+        KeyEvent.KEYCODE_ENTER));
+    assertTrue(Autocapitalisation.should_refresh_caps_mode_after_event(
+        KeyEvent.KEYCODE_DEL));
+    assertFalse(Autocapitalisation.should_refresh_caps_mode_after_event(
+        KeyEvent.KEYCODE_A));
   }
 }

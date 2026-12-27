@@ -79,7 +79,7 @@ public final class Suggestions
 
   public void started()
   {
-    _enabled = _config.suggestions_enabled
+    _enabled = _config.suggestions
       && _config.editor_config.should_show_candidates_view;
     clear();
   }

@@ -4,8 +4,6 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Resources;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.HashSet;
@@ -13,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import juloo.cdict.Cdict;
+import juloo.keyboard2.Config;
 import juloo.keyboard2.DirectBootAwarePreferences;
 import juloo.keyboard2.Logs;
 import juloo.keyboard2.Utils;
@@ -31,6 +30,23 @@ public final class Dictionaries
       _instance = new Dictionaries(ctx, prefs);
     }
     return _instance;
+  }
+
+  /** Load the given dictionary and set it as the current dictionary in
+      [config]. If [name] is null, unset the current dictionary. */
+  public void set_current_dictionary(Config config, String name)
+  {
+    config.current_dictionary_name = null;
+    config.current_dictionary = null;
+    config.emoji_dictionary = null;
+    if (name == null)
+      return;
+    Cdict[] dicts = load(name);
+    if (dicts == null)
+      return;
+    config.current_dictionary_name = name;
+    config.current_dictionary = find_by_name(dicts, "main");
+    config.emoji_dictionary = find_by_name(dicts, "emoji");
   }
 
   /** Util for finding a dictionary by name. Returns [null] if not found. */
@@ -61,6 +77,20 @@ public final class Dictionaries
   {
     migrate_prefs();
     return _installed_dictionaries;
+  }
+
+  /** The selected dictionary for the current layout. */
+  public String get_selected(Config config)
+  {
+    return _shared_prefs.getString(dict_selection_pref_name(config), null);
+  }
+
+  /** Set the dictionary returned by [get_selected()] for the current layout. */
+  public void set_selected(Config config, String dict_name)
+  {
+    _shared_prefs.edit()
+      .putString(dict_selection_pref_name(config), dict_name)
+      .apply();
   }
 
   public void install(String dict_name, byte[] data) throws IOException
@@ -153,13 +183,20 @@ public final class Dictionaries
       return null;
     try
     {
-      FileInputStream inp = _context.openFileInput(dict_file_name(dict_name));
-      byte[] data = Utils.read_all_bytes(inp);
-      inp.close();
+      byte[] data = Utils.read_all_bytes(
+          _context.openFileInput(dict_file_name(dict_name)));
       return Cdict.of_bytes(data);
     }
     catch (IOException e) { return null; }
-    catch (Cdict.ConstructionError e) { return null; }
+    catch (Cdict.ConstructionError e)
+    {
+      // The dictionary was installed by a version of the app that used an older
+      // format. Forget it so that it can be downloaded again.
+      Logs.exn(dict_name, e);
+      _installed_dictionaries.remove(dict_name);
+      save();
+      return null;
+    }
   }
 
   void save()
@@ -172,5 +209,12 @@ public final class Dictionaries
   static String dict_file_name(String dict_name)
   {
     return dict_name + ".dict";
+  }
+
+  static String dict_selection_pref_name(Config config)
+  {
+    String lang_tag = (config.device_locales.default_ != null) ?
+      config.device_locales.default_.lang_tag : "";
+    return "selection:" + lang_tag + "-" + config.current_layout_index();
   }
 }

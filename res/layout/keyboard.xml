@@ -5,6 +5,8 @@
     <TextView android:id="@+id/candidates_left" style="@style/candidates_item"/>
     <TextView android:id="@+id/candidates_middle" style="@style/candidates_item"/>
     <TextView android:id="@+id/candidates_right" style="@style/candidates_item"/>
+    <TextView android:id="@+id/candidates_lang_name" style="@style/candidates_lang_name"/>
+    <Button android:id="@+id/dictionary_switch" style="@style/change_dictionary"/>
   </juloo.keyboard2.suggestions.CandidatesView>
   <juloo.keyboard2.suggestions.InlineAutofillView android:id="@+id/inline_autofill_view" android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none" android:fillViewport="true" android:visibility="gone">
     <LinearLayout android:id="@+id/inline_autofill_items" android:layout_width="wrap_content" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center" android:paddingEnd="@dimen/candidates_gap"/>

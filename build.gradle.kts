@@ -26,8 +26,9 @@ android {
     applicationId = "juloo.keyboard2.pashol"
     minSdk = 21
     targetSdk { version = release(36) }
-    versionCode = 55
-    versionName = "2.0.4"
+    versionCode = 58
+    versionName = "2.2.1"
+    vectorDrawables.generatedDensities() // Reproducibility
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     externalNativeBuild {
@@ -95,6 +96,7 @@ android {
       isDebuggable = false
       resValue("string", "app_name", "@string/app_name_release")
       signingConfig = signingConfigs["release"]
+      isCrunchPngs = false // Reproducibility
     }
 
     named("debug") {
@@ -149,6 +151,16 @@ val genLayoutsList by tasks.registering(Exec::class) {
   commandLine("python", "gen_layouts.py")
 }
 
+val genPrefs by tasks.registering(Exec::class) {
+  inputs.file(projectDir.resolve("scripts/gen_prefs.py"))
+  outputs.file(projectDir.resolve("res/xml/settings.xml"))
+  outputs.file(projectDir.resolve("res/values/prefs_values.xml"))
+  outputs.file(projectDir.resolve("srcs/juloo.keyboard2/ConfigPrefs.java"))
+  doFirst { println("\nGenerating the preferences") }
+  workingDir = projectDir
+  commandLine("python", "scripts/gen_prefs.py")
+}
+
 val genMethodXml by tasks.registering(Exec::class) {
   val out = projectDir.resolve("res/xml/method.xml")
   inputs.file(projectDir.resolve("gen_method_xml.py"))
@@ -184,7 +196,7 @@ val compileComposeSequences by tasks.registering(Exec::class) {
 }
 
 tasks.withType(Test::class).configureEach {
-  dependsOn(genLayoutsList, checkKeyboardLayouts, compileComposeSequences, genMethodXml)
+  dependsOn(genLayoutsList, checkKeyboardLayouts, compileComposeSequences, genMethodXml, genPrefs)
 }
 
 val verifyLanguagePackFixture by tasks.registering(Exec::class) {
@@ -322,5 +334,5 @@ tasks.named("preBuild") {
   // Gradle) but doesn't create a dependency. These rules update files that are
   // checked in the repository that don't need to be updated during regular
   // builds.
-  mustRunAfter(genEmojis, genLayoutsList, compileComposeSequences, genMethodXml)
+  mustRunAfter(genEmojis, genLayoutsList, compileComposeSequences, genMethodXml, genPrefs)
 }

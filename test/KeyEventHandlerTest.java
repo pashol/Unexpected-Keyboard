@@ -80,7 +80,7 @@ public class KeyEventHandlerTest
   public void entering_suggestion_appends_a_space()
   {
     FakeInputConnection connection = new FakeInputConnection();
-    KeyEventHandler handler = new KeyEventHandler(new Receiver(connection.connection), null);
+    KeyEventHandler handler = new KeyEventHandler(null, new Receiver(connection.connection), null);
 
     handler.suggestion_entered("word");
 
@@ -99,6 +99,20 @@ public class KeyEventHandlerTest
 
     assertEquals("Informatik ", connection.text());
     assertNull(handler.last_replaced_word);
+  }
+
+  @Test
+  public void tapped_completion_has_no_space_when_disabled() throws Exception
+  {
+    Config config = config_with_initial_text("Informa", "");
+    config.suggestions_add_space = false;
+    FakeInputConnection connection = new FakeInputConnection("Informa");
+    KeyEventHandler handler = started_handler(connection, config);
+
+    handler.suggestion_entered("Informatik");
+    assertEquals("Informatik", connection.text());
+    handler.handle_space_bar();
+    assertEquals("Informatik ", connection.text());
   }
 
   @Test
@@ -465,12 +479,12 @@ public class KeyEventHandlerTest
     Receiver receiver = new Receiver(connection.connection);
     Config config = config_with_initial_text("initial", "");
     config.user_dictionary_enabled = true;
-    config.suggestions_enabled = true;
+    config.suggestions = true;
     config.editor_config.should_show_candidates_view = true;
-    KeyEventHandler handler = new KeyEventHandler(receiver,
+    KeyEventHandler handler = new KeyEventHandler(config, receiver,
         new juloo.keyboard2.suggestions.Suggestions(receiver, config));
 
-    handler.started(config);
+    handler.started();
 
     assertEquals(1, receiver.suggestion_updates);
     assertEquals(1, receiver.last_suggestions.count);
@@ -480,9 +494,9 @@ public class KeyEventHandlerTest
   KeyEventHandler started_handler(FakeInputConnection connection, Config config)
   {
     Receiver receiver = new Receiver(connection.connection);
-    KeyEventHandler handler = new KeyEventHandler(receiver,
+    KeyEventHandler handler = new KeyEventHandler(config, receiver,
         new Suggestions(receiver, config));
-    handler.started(config);
+    handler.started();
     return handler;
   }
 
@@ -595,7 +609,7 @@ public class KeyEventHandlerTest
     KeyEventHandler handler = started_handler(new FakeInputConnection(), config);
     type(handler, "überw");
     assertEquals(0, handler._suggestions.count);
-    config.suggestions_enabled = true;
+    config.suggestions = true;
     handler = started_handler(new FakeInputConnection(), config);
     type(handler, "überw");
     assertEquals("Überwald", handler._suggestions.suggestions[0]);
@@ -608,7 +622,7 @@ public class KeyEventHandlerTest
     FakeInputConnection connection = new FakeInputConnection("old");
     KeyEventHandler handler = started_handler(connection, config);
     config.editor_config.initial_sel_start = 0;
-    handler.started(config);
+    handler.started();
     handler._typedword.typed("n");
     assertEquals("n", handler._typedword.get());
     assertFalse(handler._typedword.sentence_start());
@@ -617,7 +631,7 @@ public class KeyEventHandlerTest
   KeyEventHandler new_handler(FakeInputConnection connection)
   {
     Receiver receiver = new Receiver(connection.connection);
-    return new KeyEventHandler(receiver, new juloo.keyboard2.suggestions.Suggestions(receiver, null));
+    return new KeyEventHandler(null, receiver, new juloo.keyboard2.suggestions.Suggestions(receiver, null));
   }
 
   UserDictionary dictionary() throws Exception
@@ -638,6 +652,7 @@ public class KeyEventHandlerTest
     Method allocate = unsafeClass.getMethod("allocateInstance", Class.class);
     Config config = (Config)allocate.invoke(unsafe, Config.class);
     config.editor_config = new EditorConfig();
+    config.suggestions_add_space = true;
     config.editor_config.initial_text_before_cursor = before;
     config.editor_config.initial_text_after_cursor = after;
     config.editor_config.initial_sel_start = before.length();
