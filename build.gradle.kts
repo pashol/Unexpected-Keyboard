@@ -197,6 +197,10 @@ val compileComposeSequences by tasks.registering(Exec::class) {
 
 tasks.withType(Test::class).configureEach {
   dependsOn(genLayoutsList, checkKeyboardLayouts, compileComposeSequences, genMethodXml, genPrefs)
+  // Set by tools/typing_benchmark.sh, which needs the native dictionary library.
+  val benchmarkLib = providers.environmentVariable("TYPING_BENCHMARK_LIB").orNull
+  if (benchmarkLib != null)
+    jvmArgs("-Djava.library.path=$benchmarkLib")
 }
 
 val verifyLanguagePackFixture by tasks.registering(Exec::class) {
