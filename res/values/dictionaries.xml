@@ -33,6 +33,7 @@
   <string name="dict_name_ga">Gaeilge</string>
   <string name="dict_name_gl">Galego</string>
   <string name="dict_name_gom">कोंकणी (देवनागरी, भारत)</string>
+  <string name="dict_name_gsw_ch">Schweizerdeutsch</string>
   <string name="dict_name_gu">ગુજરાતી</string>
   <string name="dict_name_he">עברית</string>
   <string name="dict_name_hi">हिन्दी</string>
@@ -122,6 +123,7 @@
     <item>ga</item>
     <item>gl</item>
     <item>gom</item>
+    <item>gsw_CH</item>
     <item>gu</item>
     <item>he</item>
     <item>hi</item>
@@ -212,6 +214,7 @@
     <item>@string/dict_name_ga</item>
     <item>@string/dict_name_gl</item>
     <item>@string/dict_name_gom</item>
+    <item>@string/dict_name_gsw_ch</item>
     <item>@string/dict_name_gu</item>
     <item>@string/dict_name_he</item>
     <item>@string/dict_name_hi</item>
@@ -302,6 +305,7 @@
     <item>9287679</item>
     <item>346372</item>
     <item>479323</item>
+    <item>1220210</item>
     <item>454993</item>
     <item>309433</item>
     <item>436811</item>
@@ -392,6 +396,7 @@
     <item>nQqK7hiB993USYBnYOGa3dV7M2NoCetyeVMRj2Diduk=</item>
     <item>TkUq8AA2082Nh6DwT7+Ap7gUfPgDmZ+/7wZpr10gW70=</item>
     <item>11IvLwvNkSRfbEpTxrFRir7JRHmL60Pw8rn9dLc/JWM=</item>
+    <item>p0YWW736Hewi4Kch9GUybP4Os6QkZXCznn+MzMlDOck=</item>
     <item>Pvf7VG/DroLtcgNkTBeogFdUJJL6XWbqMKjLCpA3S04=</item>
     <item>J/nWq8oR8BnMJOuJ+4Z5TSC7PI8h4/9i+wEmU9lT6gM=</item>
     <item>qOq3cdw28rM8dXKYoSWPAaJL8QYdep2ife7BwPE7hC4=</item>

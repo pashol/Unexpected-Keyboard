@@ -49,6 +49,7 @@ LOCALES = [
   loc("fr_FR", "latin", "latn_azerty_fr", extra_keys="accent_grave:à:è:ù@d|accent_aigu:é@d|accent_circonflexe:â:ê:ô:û@o|accent_cedille:ç@c|accent_trema:ë:ï:ü@l|€"),
   loc("ga_IE", "latin", "latn_qwerty_ga", extra_keys="accent_aigu:á:é:í:ó:ú@k|accent_dot_above@l"),
   loc("gl", "latin", "latn_qwerty_us"),
+  loc("gsw_CH", "latin", "latn_qwertz_de_ch", extra_keys="accent_trema:ä:ö:ü@u|ß"),
   loc("ha_NG", "latin", "latn_qwerty_us", extra_keys="₦|ɓ|ɗ|ƙ|’|ƴ|r̃"),
   loc("haw_US", "latin", "latn_qwerty_haw", extra_keys="ʻ@l|accent_macron:ā:ē:ī:ō:ū@m"),
   loc("he_IL", "hebrew", "hebr_1_il", extra_keys="₪@r"),

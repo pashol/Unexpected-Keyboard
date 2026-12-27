@@ -140,10 +140,16 @@ public class DictionariesActivity extends Activity
   static final String DICT_REPO_URL =
     "https://raw.githubusercontent.com/Julow/Unexpected-Keyboard-dictionaries/refs/heads/main";
 
+  /** Dictionaries that are only available in this fork, see
+      [tools/dictionaries]. */
+  static final String FORK_DICT_REPO_URL =
+    "https://raw.githubusercontent.com/pashol/Unexpected-Keyboard/refs/heads/master/dictionaries";
+
   static String url_of_dictionary(String dict_name)
   {
     int format_version = Cdict.format_version();
-    return DICT_REPO_URL + "/v" + format_version + "/" + dict_name + ".dict";
+    String repo = dict_name.equals("gsw_CH") ? FORK_DICT_REPO_URL : DICT_REPO_URL;
+    return repo + "/v" + format_version + "/" + dict_name + ".dict";
   }
 
   @Override

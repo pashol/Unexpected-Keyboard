@@ -495,4 +495,26 @@ public class SuggestionsTest
     assertEquals(Arrays.asList("Möglichkeit", "morgen"), Suggestions.longer_words(
           Arrays.asList("Möglichkeit", "Stadt", "morgen", "mo"), "Mo"));
   }
+
+  @Test
+  public void frequent_corrections_come_before_rare_completions()
+  {
+    final java.util.Map<String, Integer> frequencies = new java.util.HashMap<String, Integer>();
+    frequencies.put("nicht", 230);
+    frequencies.put("Sucht", 130);
+    frequencies.put("nüchtern", 100);
+    frequencies.put("nüchterne", 60);
+    PredictionEngine engine = new RecordingEngine()
+    {
+      @Override public int word_frequency(String word) { return frequencies.get(word); }
+    };
+    Suggestions suggestions = new Suggestions(null, null,
+        new PredictionEngineController(true, engine, engine));
+    // "Sucht" is more frequent than the completions but not enough.
+    assertEquals(Arrays.asList("nicht", "nüchtern", "nüchterne", "Sucht"),
+        suggestions.merge_candidates(null, Arrays.asList("nüchtern", "nüchterne"),
+          Arrays.asList("nicht", "Sucht")));
+    assertEquals(Arrays.asList("nicht"), suggestions.merge_candidates(null,
+          Collections.<String>emptyList(), Arrays.asList("nicht")));
+  }
 }

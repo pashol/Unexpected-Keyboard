@@ -26,6 +26,11 @@ public final class Suggestions
 
   /** Number of completions to consider when better frequencies are available. */
   static final int COMPLETIONS_TO_RANK = 40;
+  /** How much more frequent a correction must be to come before a completion.
+      Chosen with [tools/typing_benchmark.sh]. The first is on the scale of
+      [PredictionEngine.word_frequency], the second of [Cdict.freq]. */
+  static final int COMPLETION_ADVANTAGE_RANKED = 80;
+  static final int COMPLETION_ADVANTAGE = 1;
 
   public static enum CandidateType
   {
@@ -204,45 +209,12 @@ public final class Suggestions
         }
       }
       List<String> completions = find_completions(dict, word, previous_word);
-      // Swapped letters are two editions, the distance search misses them.
-      int swapped_index = (word.length() < 3 || i > 0) ? -1 :
-        find_swapped_word(dict, word);
-      String swapped = (swapped_index < 0) ? null : dict.word(swapped_index);
-      // Disable distance search for small words
-      int[] dist = (word.length() < 3 || i + 1 >= MAX_COUNT) ? NO_RESULTS :
-        dict.distance(word, 1, MAX_COUNT);
-      // Prefer the most frequent correction. Completions come first as the user
-      // might still be typing a longer word.
-      if (swapped != null && completions.isEmpty() && (dist.length == 0
-            || dict.freq(swapped_index) >= dict.freq(dist[0])))
-        suggestions[i++] = swapped;
-      // The last slot is often taken by the typed word. Show a second completion
-      // rather than a correction.
-      if (completions.size() > 1 && i < MAX_COUNT)
-      {
-        if (!already_in(suggestions, i, completions.get(0)))
-          suggestions[i++] = completions.get(0);
-        if (i < MAX_COUNT && !already_in(suggestions, i, completions.get(1)))
-          suggestions[i++] = completions.get(1);
-      }
-      for (int j = 0; j < MAX_COUNT && i < MAX_COUNT; j++)
-      {
-        if (completions.size() > j)
-        {
-          String result = completions.get(j);
-          if (!already_in(suggestions, i, result))
-            suggestions[i++] = result;
-        }
-        if (dist.length > j && i < MAX_COUNT)
-        {
-          String result = dict.word(dist[j]);
-          if (!already_in(suggestions, i, result))
-            suggestions[i++] = result;
-        }
-        if (j == 0 && swapped != null && i < MAX_COUNT
-            && !already_in(suggestions, i, swapped))
-          suggestions[i++] = swapped;
-      }
+      // Disable corrections for small words
+      List<String> corrections = (word.length() < 3 || i + 1 >= MAX_COUNT) ?
+        Collections.<String>emptyList() : find_corrections(dict, word, i == 0);
+      for (String result : merge_candidates(dict, completions, corrections))
+        if (i < MAX_COUNT && !already_in(suggestions, i, result))
+          suggestions[i++] = result;
     }
     boolean typed_word_is_personal = false;
     if (_config.user_dictionary_enabled && UserDictionary.instance() != null)
@@ -266,6 +238,56 @@ public final class Suggestions
     apply_candidate_case(suggestions, _candidate_case);
     count = count_suggestions(suggestions);
     return count;
+  }
+
+  /** Words that are similar to [word], the most frequent first. */
+  List<String> find_corrections(Cdict dict, String word, boolean search_swapped)
+  {
+    List<String> results = new ArrayList<String>();
+    for (int index : dict.distance(word, 1, MAX_COUNT))
+      results.add(dict.word(index));
+    // Swapped letters are two editions, the distance search misses them.
+    int swapped = search_swapped ? find_swapped_word(dict, word) : -1;
+    if (swapped >= 0)
+    {
+      String result = dict.word(swapped);
+      int score = frequency(dict, result);
+      int i = 0;
+      while (i < results.size() && frequency(dict, results.get(i)) > score)
+        i++;
+      results.add(i, result);
+    }
+    return results;
+  }
+
+  /** Completions come first unless a correction is much more frequent. Both
+      lists stay in order. */
+  List<String> merge_candidates(Cdict dict, List<String> completions,
+      List<String> corrections)
+  {
+    int advantage = (_prediction_controller != null) ?
+      COMPLETION_ADVANTAGE_RANKED : COMPLETION_ADVANTAGE;
+    List<String> results = new ArrayList<String>();
+    int next = 0;
+    for (String completion : completions)
+    {
+      int score = frequency(dict, completion) + advantage;
+      while (next < corrections.size()
+          && frequency(dict, corrections.get(next)) > score)
+        results.add(corrections.get(next++));
+      results.add(completion);
+    }
+    results.addAll(corrections.subList(next, corrections.size()));
+    return results;
+  }
+
+  /** The predictions distinguish more frequencies than [Cdict.freq]. */
+  int frequency(Cdict dict, String word)
+  {
+    if (_prediction_controller != null)
+      return _prediction_controller.word_frequency(word);
+    Cdict.Result r = dict.find(word);
+    return r.found ? dict.freq(r.index) : -1;
   }
 
   /** Words starting with [word], the most likely first. [word] has no

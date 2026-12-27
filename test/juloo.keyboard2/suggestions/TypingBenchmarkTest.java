@@ -47,26 +47,34 @@ public class TypingBenchmarkTest
   {
     String dir = System.getenv("TYPING_BENCHMARK_DICTS");
     Assume.assumeTrue(dir != null);
-    benchmark(new File(dir, "de_CH.dict"), "de_CH", QWERTZ);
-    benchmark(new File(dir, "en_US.dict"), "en_US", QWERTY);
+    benchmark("de_CH", QWERTZ, null);
+    benchmark("de_CH", QWERTZ, "de-CH.dict");
+    benchmark("en_US", QWERTY, null);
+    benchmark("en_US", QWERTY, "en.dict");
     sentences("de_CH", "de-CH.dict");
     sentences("en_US", "en.dict");
+    examples("de_CH", "de-CH.dict", "nucht", "nivht", "nciht", "aich", "dsnn",
+        "wiede", "komm", "arb", "grosswan");
+    examples("en_US", "en.dict", "thst", "teh", "wjat", "tomor", "peop");
     personal_words();
     System.out.print(_report);
     Files.write(new File(System.getenv("TYPING_BENCHMARK_REPORT")).toPath(),
         _report.toString().getBytes("UTF-8"));
   }
 
-  void benchmark(File file, String name, String[] neighbors) throws Exception
+  /** Predictions are disabled if [pack] is [null]. */
+  void benchmark(String name, String[] neighbors, String pack) throws Exception
   {
-    Cdict dict = load(file);
+    Cdict dict = load(name);
     Suggestions s = new_suggestions(dict);
+    LatinimeDictionary engine = enable_predictions(s, pack);
     List<String> words = new ArrayList<String>();
     int unknown = 0;
     for (String w : read_words(name + ".words"))
       if (Suggestions.find_typed_word(dict, w) != null) words.add(w);
       else unknown++;
-    line("== %s: %d words (%d not in the dictionary)", name, words.size(), unknown);
+    line("== %s%s: %d words (%d not in the dictionary)", name,
+        (pack == null) ? "" : " with predictions", words.size(), unknown);
     line("%-22s %6s %7s %7s", "typed with", "cases", "space", "shown");
     Score[] scores = { new Score("no error"), new Score("neighbor key"),
       new Score("swapped letters"), new Score("missing letter"),
@@ -101,21 +109,20 @@ public class TypingBenchmarkTest
     line("unknown words kept by the space bar: %d of %d", kept, total);
     line("changed:%s", changed);
     line("");
+    if (engine != null)
+      engine.close();
   }
 
   /** Type the beginning of each word of realistic sentences. */
   void sentences(String name, String pack) throws Exception
   {
-    Cdict dict = load(new File(System.getenv("TYPING_BENCHMARK_DICTS"), name + ".dict"));
+    Cdict dict = load(name);
     Suggestions plain = new_suggestions(dict);
     Suggestions predictions = new_suggestions(dict);
-    LatinimeDictionary engine = LatinimeDictionary.open(
-        new File("assets/latinime/packs", pack));
-    predictions.set_prediction_controller(
-        new PredictionEngineController(true, engine, engine));
+    LatinimeDictionary engine = enable_predictions(predictions, pack);
     line("== %s sentences, words of 4 letters or more", name);
     line("%-22s %6s %7s %7s", "typed with", "cases", "space", "shown");
-    for (int letters = 2; letters <= 3; letters++)
+    for (int letters = 2; letters <= 5; letters++)
     {
       Score without = new Score(letters + " letters");
       Score with = new Score(letters + " letters, predict.");
@@ -125,7 +132,7 @@ public class TypingBenchmarkTest
         String[] words = sentence.split(" ");
         for (int i = 1; i < words.length; i++)
         {
-          if (words[i].length() < 4)
+          if (words[i].length() <= Math.max(letters, 3))
             continue;
           String typed = words[i].substring(0, letters).toLowerCase(Locale.ROOT);
           List<String> previous = Arrays.asList(words).subList(0, i);
@@ -142,6 +149,24 @@ public class TypingBenchmarkTest
       without.print();
       with.print();
       line("  %.2f ms on average, %.2f ms at most", time / 1e6 / with.cases, worst / 1e6);
+    }
+    engine.close();
+    line("");
+  }
+
+  /** Typos that also are the beginning of a longer word. */
+  void examples(String name, String pack, String... typed) throws Exception
+  {
+    Suggestions plain = new_suggestions(load(name));
+    Suggestions predictions = new_suggestions(plain._config.current_dictionary);
+    LatinimeDictionary engine = enable_predictions(predictions, pack);
+    line("== %s examples: without | with predictions", name);
+    for (String t : typed)
+    {
+      plain.currently_typed_word(t, false);
+      predictions.currently_typed_word(t, false);
+      line("%-10s %s | %s", t, Arrays.toString(plain.suggestions),
+          Arrays.toString(predictions.suggestions));
     }
     engine.close();
     line("");
@@ -311,8 +336,20 @@ public class TypingBenchmarkTest
     return r;
   }
 
-  static Cdict load(File file) throws Exception
+  static LatinimeDictionary enable_predictions(Suggestions s, String pack)
+      throws Exception
   {
+    if (pack == null)
+      return null;
+    LatinimeDictionary engine = LatinimeDictionary.open(
+        new File("assets/latinime/packs", pack));
+    s.set_prediction_controller(new PredictionEngineController(true, engine, engine));
+    return engine;
+  }
+
+  static Cdict load(String name) throws Exception
+  {
+    File file = new File(System.getenv("TYPING_BENCHMARK_DICTS"), name + ".dict");
     byte[] data;
     try (GZIPInputStream in = new GZIPInputStream(new FileInputStream(file)))
     { data = Utils.read_all_bytes(in); }
