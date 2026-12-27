@@ -40,6 +40,23 @@ public final class BinaryDictionary
         new float[1]);
   }
 
+  /** Returns [-1] if the word is unknown. */
+  public static int probability(long dictionary, int[] word)
+  {
+    return getProbabilityNative(dictionary, word);
+  }
+
+  /** List the words that are known to follow [word], which must be in the
+      dictionary. The first element of each [probabilities] is on the same scale
+      as [probability()]. */
+  public static void followers(long dictionary, int[] word, ArrayList<int[]> targets,
+      ArrayList<int[]> probabilities)
+  {
+    getWordPropertyNative(dictionary, word, false, new int[48], new boolean[5], new int[4],
+        new ArrayList<int[][]>(), new ArrayList<boolean[]>(), targets, probabilities,
+        new ArrayList<int[]>(), new ArrayList<Integer>());
+  }
+
   private static native long openNative(String path, long offset, long length, boolean writable);
   private static native long createOnMemoryNative(long formatVersion, String locale,
       String[] attributeKeys, String[] attributeValues);

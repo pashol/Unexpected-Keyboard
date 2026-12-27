@@ -57,6 +57,10 @@ android {
     }
   }
 
+  // The native prediction code calls [android.util.Log].
+  testOptions.unitTests.isReturnDefaultValues =
+    providers.environmentVariable("TYPING_BENCHMARK_LIB").isPresent
+
   externalNativeBuild {
     ndkBuild {
       path = file("vendor/Android.mk")

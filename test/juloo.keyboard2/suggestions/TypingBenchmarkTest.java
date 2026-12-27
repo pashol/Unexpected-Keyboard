@@ -8,6 +8,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -17,6 +18,8 @@ import java.util.zip.GZIPInputStream;
 import juloo.cdict.Cdict;
 import juloo.keyboard2.Config;
 import juloo.keyboard2.Utils;
+import juloo.keyboard2.prediction.LatinimeDictionary;
+import juloo.keyboard2.prediction.PredictionEngineController;
 import org.junit.Assume;
 import org.junit.Test;
 import static org.junit.Assert.*;
@@ -46,6 +49,8 @@ public class TypingBenchmarkTest
     Assume.assumeTrue(dir != null);
     benchmark(new File(dir, "de_CH.dict"), "de_CH", QWERTZ);
     benchmark(new File(dir, "en_US.dict"), "en_US", QWERTY);
+    sentences("de_CH", "de-CH.dict");
+    sentences("en_US", "en.dict");
     personal_words();
     System.out.print(_report);
     Files.write(new File(System.getenv("TYPING_BENCHMARK_REPORT")).toPath(),
@@ -95,6 +100,50 @@ public class TypingBenchmarkTest
     }
     line("unknown words kept by the space bar: %d of %d", kept, total);
     line("changed:%s", changed);
+    line("");
+  }
+
+  /** Type the beginning of each word of realistic sentences. */
+  void sentences(String name, String pack) throws Exception
+  {
+    Cdict dict = load(new File(System.getenv("TYPING_BENCHMARK_DICTS"), name + ".dict"));
+    Suggestions plain = new_suggestions(dict);
+    Suggestions predictions = new_suggestions(dict);
+    LatinimeDictionary engine = LatinimeDictionary.open(
+        new File("assets/latinime/packs", pack));
+    predictions.set_prediction_controller(
+        new PredictionEngineController(true, engine, engine));
+    line("== %s sentences, words of 4 letters or more", name);
+    line("%-22s %6s %7s %7s", "typed with", "cases", "space", "shown");
+    for (int letters = 2; letters <= 3; letters++)
+    {
+      Score without = new Score(letters + " letters");
+      Score with = new Score(letters + " letters, predict.");
+      long time = 0, worst = 0;
+      for (String sentence : read_lines(name + ".sentences"))
+      {
+        String[] words = sentence.split(" ");
+        for (int i = 1; i < words.length; i++)
+        {
+          if (words[i].length() < 4)
+            continue;
+          String typed = words[i].substring(0, letters).toLowerCase(Locale.ROOT);
+          List<String> previous = Arrays.asList(words).subList(0, i);
+          plain.currently_typed_word(typed, false, previous);
+          without.add_result(plain, typed, words[i]);
+          long start = System.nanoTime();
+          predictions.currently_typed_word(typed, false, previous);
+          long t = System.nanoTime() - start;
+          time += t;
+          worst = Math.max(worst, t);
+          with.add_result(predictions, typed, words[i]);
+        }
+      }
+      without.print();
+      with.print();
+      line("  %.2f ms on average, %.2f ms at most", time / 1e6 / with.cases, worst / 1e6);
+    }
+    engine.close();
     line("");
   }
 
@@ -173,8 +222,14 @@ public class TypingBenchmarkTest
 
     void add(Suggestions s, String typed, String word)
     {
+      s.currently_typed_word(typed, false);
+      add_result(s, typed, word);
+    }
+
+    void add_result(Suggestions s, String typed, String word)
+    {
       cases++;
-      if (space_result(s, typed).equalsIgnoreCase(word)) space++;
+      if ((s.count > 0 ? s.suggestions[0] : typed).equalsIgnoreCase(word)) space++;
       if (contains(s.suggestions, word)) shown++;
     }
 
@@ -238,13 +293,20 @@ public class TypingBenchmarkTest
   static List<String> read_words(String name) throws Exception
   {
     List<String> r = new ArrayList<String>();
+    for (String l : read_lines(name))
+      r.addAll(Arrays.asList(l.split("\\s+")));
+    return r;
+  }
+
+  static List<String> read_lines(String name) throws Exception
+  {
+    List<String> r = new ArrayList<String>();
     try (BufferedReader in = new BufferedReader(new InputStreamReader(
             new FileInputStream(new File("test/fixtures/typing", name)), "UTF-8")))
     {
       for (String l; (l = in.readLine()) != null;)
         if (!l.startsWith("#"))
-          for (String w : l.trim().split("\\s+"))
-            r.add(w);
+          r.add(l.trim());
     }
     return r;
   }

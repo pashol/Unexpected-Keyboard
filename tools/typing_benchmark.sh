@@ -16,6 +16,18 @@ mkdir -p "$out"
   -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -Ivendor/cdict/libcdict \
   vendor/cdict/libcdict/libcdict.c vendor/cdict/java/jni/juloo_cdict_Cdict.c \
   -o "$out/libcdict_java.so"
+# The prediction library is slow to build, only do it when it changed.
+lib=$out/libjni_latinime.so
+if [ ! -e "$lib" ] || [ -n "$(find vendor/latinime/jni -newer "$lib" -type f)" ]; then
+  mkdir -p "$out/obj"
+  export JAVA_HOME out
+  find vendor/latinime/jni -name '*.cpp' | xargs -P "$(nproc)" -I{} sh -c '
+    "${CXX:-c++}" -std=c++14 -O2 -fPIC -w \
+      -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" \
+      -Ivendor/latinime/jni -Ivendor/latinime/jni/src \
+      -c "$1" -o "$out/obj/$(echo "$1" | tr / _).o"' sh {}
+  "${CXX:-c++}" -shared "$out"/obj/*.o -o "$lib"
+fi
 rm -f "$out/report.txt"
 TYPING_BENCHMARK_LIB=$out \
 TYPING_BENCHMARK_DICTS=$dicts \

@@ -488,4 +488,11 @@ public class SuggestionsTest
     assertEquals(Collections.<String>emptyList(),
         Suggestions.swap_adjacent_letters("\uD83D\uDE00"));
   }
+
+  @Test
+  public void finds_followers_starting_with_the_typed_letters()
+  {
+    assertEquals(Arrays.asList("Möglichkeit", "morgen"), Suggestions.longer_words(
+          Arrays.asList("Möglichkeit", "Stadt", "morgen", "mo"), "Mo"));
+  }
 }

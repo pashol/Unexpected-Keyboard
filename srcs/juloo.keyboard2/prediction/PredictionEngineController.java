@@ -34,6 +34,38 @@ public final class PredictionEngineController implements PredictionEngine
     return _legacy.predict(request);
   }
 
+  @Override public int word_frequency(String word)
+  {
+    if (_enabled && !_experimental_failed)
+    {
+      try
+      {
+        return _experimental.word_frequency(word);
+      }
+      catch (RuntimeException e)
+      {
+        _experimental_failed = true;
+      }
+    }
+    return _legacy.word_frequency(word);
+  }
+
+  @Override public List<PredictionCandidate> followers(String word)
+  {
+    if (_enabled && !_experimental_failed)
+    {
+      try
+      {
+        return _experimental.followers(word);
+      }
+      catch (RuntimeException e)
+      {
+        _experimental_failed = true;
+      }
+    }
+    return _legacy.followers(word);
+  }
+
   public void reset_session()
   {
     _experimental_failed = false;

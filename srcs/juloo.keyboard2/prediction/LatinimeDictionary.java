@@ -109,13 +109,7 @@ public final class LatinimeDictionary implements PredictionEngine
       if (length > 0)
         results.add(new PredictionCandidate(new String(code_points, start, length), scores[i]));
     }
-    Collections.sort(results, new Comparator<PredictionCandidate>()
-    {
-      public int compare(PredictionCandidate left, PredictionCandidate right)
-      {
-        return Float.compare(right.score(), left.score());
-      }
-    });
+    sort_by_score(results);
     Logs.debug("NextWord: dictionary resultCount=" + results.size());
     return results;
   }
@@ -123,6 +117,43 @@ public final class LatinimeDictionary implements PredictionEngine
   @Override public List<PredictionCandidate> predict(PredictionRequest request)
   {
     return next_words(request.preceding_words(), request.max_candidates());
+  }
+
+  @Override public int word_frequency(String word)
+  {
+    if (!_lifecycle.is_open())
+      throw new IllegalStateException("Dictionary is closed");
+    int[] code_points = code_points(word);
+    if (code_points.length == 0 || code_points.length > MAX_WORD_LENGTH)
+      return -1;
+    return BinaryDictionary.probability(_dictionary, code_points);
+  }
+
+  @Override public List<PredictionCandidate> followers(String word)
+  {
+    ArrayList<PredictionCandidate> results = new ArrayList<PredictionCandidate>();
+    if (word_frequency(word) < 0)
+      return results;
+    ArrayList<int[]> targets = new ArrayList<int[]>();
+    ArrayList<int[]> probabilities = new ArrayList<int[]>();
+    BinaryDictionary.followers(_dictionary, code_points(word), targets, probabilities);
+    for (int i = 0; i < targets.size(); ++i)
+      if (targets.get(i).length > 0)
+        results.add(new PredictionCandidate(
+              new String(targets.get(i), 0, targets.get(i).length), probabilities.get(i)[0]));
+    sort_by_score(results);
+    return results;
+  }
+
+  private static void sort_by_score(List<PredictionCandidate> candidates)
+  {
+    Collections.sort(candidates, new Comparator<PredictionCandidate>()
+    {
+      public int compare(PredictionCandidate left, PredictionCandidate right)
+      {
+        return Float.compare(right.score(), left.score());
+      }
+    });
   }
 
   @Override public void reset_session()

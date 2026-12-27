@@ -192,4 +192,39 @@ public class PredictionEngineControllerTest
         throw new IllegalStateException("close failure");
     }
   }
+
+  private static final class FrequencyEngine implements PredictionEngine
+  {
+    boolean fails = false;
+    public List<PredictionCandidate> predict(PredictionRequest request)
+    { return Collections.<PredictionCandidate>emptyList(); }
+    @Override public int word_frequency(String word)
+    {
+      if (fails) throw new IllegalStateException("decoder failure");
+      return 100;
+    }
+    @Override public List<PredictionCandidate> followers(String word)
+    {
+      if (fails) throw new IllegalStateException("decoder failure");
+      return Collections.singletonList(new PredictionCandidate(word + "s", 1f));
+    }
+    public void reset_session() {}
+    public void close() {}
+  }
+
+  @Test
+  public void frequencies_and_followers_fall_back_after_a_failure()
+  {
+    FrequencyEngine experimental = new FrequencyEngine();
+    PredictionEngine legacy = new RecordingEngine(false, "legacy");
+    PredictionEngineController controller =
+      new PredictionEngineController(true, experimental, legacy);
+    assertEquals(100, controller.word_frequency("word"));
+    assertEquals("words", controller.followers("word").get(0).text());
+    experimental.fails = true;
+    assertTrue(controller.followers("word").isEmpty());
+    assertEquals(-1, controller.word_frequency("word"));
+    assertEquals(-1, new PredictionEngineController(false, experimental, legacy)
+        .word_frequency("word"));
+  }
 }

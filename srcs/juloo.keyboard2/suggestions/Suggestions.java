@@ -2,8 +2,11 @@ package juloo.keyboard2.suggestions;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import juloo.cdict.Cdict;
 import juloo.keyboard2.Config;
 import juloo.keyboard2.ComposeKey;
@@ -20,6 +23,9 @@ public final class Suggestions
 {
   /** Number of suggestions in [suggestions]. */
   public static final int MAX_COUNT = 3;
+
+  /** Number of completions to consider when better frequencies are available. */
+  static final int COMPLETIONS_TO_RANK = 40;
 
   public static enum CandidateType
   {
@@ -39,6 +45,9 @@ public final class Suggestions
   boolean _enabled;
   private PredictionEngineController _prediction_controller;
   private int _request_generation;
+  /** Result of [followers_of] for [_followers_word]. */
+  private String _followers_word = null;
+  private List<String> _followers = Collections.<String>emptyList();
   private CandidateCase _candidate_case = CandidateCase.DEFAULT;
 
   /** Current suggestions. The best suggestion is at index [0]. */
@@ -67,6 +76,7 @@ public final class Suggestions
   public void set_prediction_controller(PredictionEngineController predictionController)
   {
     _prediction_controller = predictionController;
+    _followers_word = null;
     clear();
   }
 
@@ -116,7 +126,10 @@ public final class Suggestions
           && (!_config.user_dictionary_enabled || UserDictionary.instance() == null)))
       clear();
     else
-      query_suggestions(word, sentence_start);
+      // The end of the previous sentence says nothing about the current word.
+      query_suggestions(word, sentence_start,
+          (sentence_start || preceding_words.isEmpty()) ? null :
+          preceding_words.get(preceding_words.size() - 1));
     Logs.debug("NextWord: routing emptyToken=" + (word.length() == 0)
         + " precedingWordCount=" + preceding_words.size()
         + " controllerPresent=" + (_prediction_controller != null)
@@ -150,7 +163,8 @@ public final class Suggestions
     count = count_suggestions(suggestions);
   }
 
-  int query_suggestions(String typed_word, boolean sentence_start)
+  /** [previous_word] might be [null]. */
+  int query_suggestions(String typed_word, boolean sentence_start, String previous_word)
   {
     Cdict dict = _config.current_dictionary;
     boolean first_char_upper = Character.isUpperCase(typed_word.charAt(0));
@@ -179,7 +193,6 @@ public final class Suggestions
         if (!already_in(suggestions, i, result))
           suggestions[i++] = result;
       }
-      Cdict.Result r_for_suffixes = r_exact;
       if (should_lookup_alternate_case(r_exact.prefix_ptr))
       {
         Cdict.Result r_alt = dict.find(alternate_first_character(word));
@@ -189,9 +202,8 @@ public final class Suggestions
           if (!already_in(suggestions, i, result))
             suggestions[i++] = result;
         }
-        r_for_suffixes = r_alt;
       }
-      int[] suffixes = dict.suffixes(r_for_suffixes, MAX_COUNT);
+      List<String> completions = find_completions(dict, word, previous_word);
       // Swapped letters are two editions, the distance search misses them.
       int swapped_index = (word.length() < 3 || i > 0) ? -1 :
         find_swapped_word(dict, word);
@@ -201,14 +213,23 @@ public final class Suggestions
         dict.distance(word, 1, MAX_COUNT);
       // Prefer the most frequent correction. Completions come first as the user
       // might still be typing a longer word.
-      if (swapped != null && suffixes.length == 0 && (dist.length == 0
+      if (swapped != null && completions.isEmpty() && (dist.length == 0
             || dict.freq(swapped_index) >= dict.freq(dist[0])))
         suggestions[i++] = swapped;
+      // The last slot is often taken by the typed word. Show a second completion
+      // rather than a correction.
+      if (completions.size() > 1 && i < MAX_COUNT)
+      {
+        if (!already_in(suggestions, i, completions.get(0)))
+          suggestions[i++] = completions.get(0);
+        if (i < MAX_COUNT && !already_in(suggestions, i, completions.get(1)))
+          suggestions[i++] = completions.get(1);
+      }
       for (int j = 0; j < MAX_COUNT && i < MAX_COUNT; j++)
       {
-        if (suffixes.length > j)
+        if (completions.size() > j)
         {
-          String result = dict.word(suffixes[j]);
+          String result = completions.get(j);
           if (!already_in(suggestions, i, result))
             suggestions[i++] = result;
         }
@@ -245,6 +266,66 @@ public final class Suggestions
     apply_candidate_case(suggestions, _candidate_case);
     count = count_suggestions(suggestions);
     return count;
+  }
+
+  /** Words starting with [word], the most likely first. [word] has no
+      diacritics. */
+  List<String> find_completions(Cdict dict, String word, String previous_word)
+  {
+    boolean ranked = _prediction_controller != null;
+    final Map<String, Integer> scores = new LinkedHashMap<String, Integer>();
+    // Nouns and names are capitalized in the dictionary.
+    for (String prefix : new String[] { word, alternate_first_character(word) })
+      for (int index : dict.suffixes(dict.find(prefix),
+            ranked ? COMPLETIONS_TO_RANK : MAX_COUNT))
+      {
+        String result = dict.word(index);
+        if (!scores.containsKey(result) && !result.equalsIgnoreCase(word))
+          // The predictions distinguish more frequencies than [dict.freq].
+          scores.put(result, ranked ? _prediction_controller.word_frequency(result)
+              : dict.freq(index));
+      }
+    List<String> results = new ArrayList<String>(scores.keySet());
+    Collections.sort(results, new Comparator<String>()
+        {
+          public int compare(String a, String b)
+          { return scores.get(b).compareTo(scores.get(a)); }
+        });
+    if (!ranked || previous_word == null)
+      return results;
+    List<String> in_context = longer_words(followers_of(previous_word), word);
+    results.removeAll(in_context);
+    in_context.addAll(results);
+    return in_context;
+  }
+
+  /** The [words] that start with [prefix], which has no diacritics, and are
+      longer. */
+  static List<String> longer_words(List<String> words, String prefix)
+  {
+    List<String> results = new ArrayList<String>();
+    String p = prefix.toLowerCase(Locale.ROOT);
+    for (String w : words)
+      if (w.length() > p.length()
+          && apply_substitutions(w).toLowerCase(Locale.ROOT).startsWith(p))
+        results.add(w);
+    return results;
+  }
+
+  /** The previous word might be capitalized because it started a sentence. */
+  private List<String> followers_of(String previous_word)
+  {
+    if (previous_word.equals(_followers_word))
+      return _followers;
+    List<String> followers = new ArrayList<String>();
+    for (String variant : new String[] { previous_word,
+      alternate_first_character(previous_word) })
+      for (PredictionCandidate c : _prediction_controller.followers(variant))
+        if (!followers.contains(c.text()))
+          followers.add(c.text());
+    _followers_word = previous_word;
+    _followers = followers;
+    return followers;
   }
 
   /** Find [typed_word] in the dictionary, ignoring case but not diacritics.

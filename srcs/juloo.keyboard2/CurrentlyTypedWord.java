@@ -396,22 +396,28 @@ public final class CurrentlyTypedWord
     return Character.isLetterOrDigit(c) || (c == '\'');
   }
 
-  /** Return up to three complete words before an empty composition. */
+  /** Return up to three complete words before the word being typed. The next
+      word is only predicted at the end of the text. */
   List<String> preceding_words_for_next_word()
   {
-    if (_has_selection || !_cursor_at_text_end)
+    if (_has_selection || _w_cursor != 0
+        || (_w.length() == 0 && !_cursor_at_text_end))
       return Collections.emptyList();
     return preceding_words_for_next_word(_text_before_cursor, _context_known,
         _context_ambiguous, _w.toString());
   }
 
-  /** Return up to three complete words before an empty composition. When
+  /** Return up to three complete words before [composingWord], which must be at
+      the end of [context] and might be empty. When
       [contextAmbiguous] is true, the word at the start of [context] might be
       truncated and is ignored. */
   static List<String> preceding_words_for_next_word(String context,
       boolean contextKnown, boolean contextAmbiguous, String composingWord)
   {
-    if (!contextKnown || composingWord.length() != 0 || context.length() == 0
+    if (!contextKnown || !context.endsWith(composingWord))
+      return Collections.emptyList();
+    context = context.substring(0, context.length() - composingWord.length());
+    if (context.length() == 0
         || !Character.isWhitespace(context.codePointBefore(context.length())))
       return Collections.emptyList();
     ArrayList<String> words = new ArrayList<>();

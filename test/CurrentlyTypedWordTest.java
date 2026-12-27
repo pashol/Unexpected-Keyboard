@@ -507,4 +507,19 @@ public class CurrentlyTypedWordTest
           }
         });
   }
+
+  @Test
+  public void preceding_words_are_known_while_typing_a_word()
+  {
+    assertEquals(Arrays.asList("ich", "habe"),
+        CurrentlyTypedWord.preceding_words_for_next_word("ich habe ges", true, false, "ges"));
+    assertEquals(Collections.emptyList(),
+        CurrentlyTypedWord.preceding_words_for_next_word("ges", true, false, "ges"));
+    // Not separated by a space
+    assertEquals(Collections.emptyList(),
+        CurrentlyTypedWord.preceding_words_for_next_word("habe-ges", true, false, "ges"));
+    // Truncated
+    assertEquals(Collections.emptyList(),
+        CurrentlyTypedWord.preceding_words_for_next_word("abe ges", true, true, "ges"));
+  }
 }
