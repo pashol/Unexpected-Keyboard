@@ -52,6 +52,24 @@
     <item name="android:textSize">@dimen/emoji_text_size</item>
     <item name="android:textColor">?attr/emoji_color</item>
   </style>
+  <!-- Emoji search -->
+  <style name="emojiSearchQuery" parent="candidates_item">
+    <item name="android:gravity">center_vertical|start</item>
+    <item name="android:textColorHint">?attr/colorSubLabel</item>
+    <item name="android:textSize">16sp</item>
+    <item name="android:ellipsize">start</item>
+    <item name="android:singleLine">true</item>
+  </style>
+  <style name="emojiSearchResult" parent="emojiGridButton">
+    <item name="android:paddingHorizontal">6dp</item>
+  </style>
+  <style name="emojiSearchClose">
+    <item name="android:layout_width">40dp</item>
+    <item name="android:layout_height">match_parent</item>
+    <item name="android:gravity">center</item>
+    <item name="android:textColor">?attr/colorLabel</item>
+    <item name="android:textSize">18sp</item>
+  </style>
   <!-- Clipboard pane -->
   <style name="clipboardEntry">
     <item name="android:layout_weight">1</item>

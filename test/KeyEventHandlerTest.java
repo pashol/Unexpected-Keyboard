@@ -652,6 +652,32 @@ public class KeyEventHandlerTest
     field.set(null, dictionary);
   }
 
+  @Test
+  public void captured_text_is_not_sent_to_the_editor()
+  {
+    FakeInputConnection connection = new FakeInputConnection("text");
+    KeyEventHandler handler = new_handler(connection);
+    final StringBuilder captured = new StringBuilder();
+    handler.set_capture(new KeyEventHandler.TextCapture()
+        {
+          public void capture_text(String t) { captured.append(t); }
+          public void capture_backspace() { captured.append("<"); }
+          public void capture_clear() { captured.append("C"); }
+          public void capture_enter() { captured.append("E"); }
+          public void capture_cancel() { captured.append("X"); }
+        });
+
+    for (String key : new String[] { "a", "space", "backspace", "delete_word", "enter", "esc", "paste", "tab" })
+      handler.key_up(KeyValue.getKeyByName(key), Pointers.Modifiers.EMPTY);
+
+    assertEquals("a <CEX", captured.toString());
+    assertEquals("text", connection.text());
+
+    handler.set_capture(null);
+    handler.key_up(KeyValue.getKeyByName("a"), Pointers.Modifiers.EMPTY);
+    assertEquals("texta", connection.text());
+  }
+
   static class Receiver implements KeyEventHandler.IReceiver
   {
     final InputConnection connection;

@@ -49,10 +49,16 @@ public class EmojiGridView extends GridView
 
   public void onItemClick(AdapterView<?> parent, View v, int pos, long id)
   {
+    enter_emoji(_emojiArray.get(pos));
+  }
+
+  /** Send an emoji to the editor and remember that it was used. */
+  public void enter_emoji(Emoji emoji)
+  {
     Config config = Config.globalConfig();
-    Integer used = _lastUsed.get(_emojiArray.get(pos));
-    _lastUsed.put(_emojiArray.get(pos), (used == null) ? 1 : used.intValue() + 1);
-    config.handler.key_up(_emojiArray.get(pos).kv(), Pointers.Modifiers.EMPTY);
+    Integer used = _lastUsed.get(emoji);
+    _lastUsed.put(emoji, (used == null) ? 1 : used.intValue() + 1);
+    config.handler.key_up(emoji.kv(), Pointers.Modifiers.EMPTY);
     saveLastUsed(); // TODO: opti
   }
 

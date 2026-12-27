@@ -105,14 +105,19 @@ public class CandidatesView extends LinearLayout
     set_sizes(config);
   }
 
+  /** Height of the suggestion row, about as high as a keyboard row. */
+  public static int row_height(Config config)
+  {
+    return (int)(config.keyboard_rows_height_pixels * (1 - config.key_vertical_margin));
+  }
+
   /** Set the height of the suggestion row and the text size. */
   void set_sizes(Config config)
   {
-    // Make the candidates view about as high as a keyboard row.
-    float row_height = config.keyboard_rows_height_pixels * (1 - config.key_vertical_margin);
+    int row_height = row_height(config);
     ViewGroup.MarginLayoutParams p =
       (ViewGroup.MarginLayoutParams)getLayoutParams();
-    p.height = (int)row_height;
+    p.height = row_height;
     setLayoutParams(p);
     // Match the size of labels on the keyboard.
     float text_size = row_height * config.characterSize * config.labelTextSize * 1.15f;

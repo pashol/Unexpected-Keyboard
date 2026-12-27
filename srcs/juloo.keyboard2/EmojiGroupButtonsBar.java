@@ -18,6 +18,7 @@ public class EmojiGroupButtonsBar extends LinearLayout
   {
     super(context, attrs);
     Emoji.init(context.getResources());
+    addView(this.new SearchButton(getContext()), button_layout_params());
     add_group(EmojiGridView.GROUP_LAST_USE, "\uD83D\uDD59");
     for (int i = 0; i < Emoji.getNumGroups(); i++)
     {
@@ -29,7 +30,12 @@ public class EmojiGroupButtonsBar extends LinearLayout
   void add_group(int id, String symbol)
   {
     addView(this.new EmojiGroupButton(getContext(), id, symbol),
-        new LayoutParams(LayoutParams.FILL_PARENT, LayoutParams.WRAP_CONTENT, 1.f));
+        button_layout_params());
+  }
+
+  static LayoutParams button_layout_params()
+  {
+    return new LayoutParams(LayoutParams.FILL_PARENT, LayoutParams.WRAP_CONTENT, 1.f);
   }
 
   EmojiGridView get_emoji_grid()
@@ -37,6 +43,24 @@ public class EmojiGroupButtonsBar extends LinearLayout
     if (_emoji_grid == null)
       _emoji_grid = (EmojiGridView)((ViewGroup)(getParent())).findViewById(R.id.emoji_grid);
     return _emoji_grid;
+  }
+
+  class SearchButton extends Button implements View.OnClickListener
+  {
+    public SearchButton(Context context)
+    {
+      super(new ContextThemeWrapper(context, R.style.emojiTypeButton), null, 0);
+      setText("\uD83D\uDD0D");
+      setContentDescription(context.getString(R.string.emoji_search_hint));
+      setOnClickListener(this);
+    }
+
+    @Override
+    public void onClick(View _v)
+    {
+      Config.globalConfig().handler.key_up(
+          KeyValue.getSpecialKeyByName("search_emoji"), Pointers.Modifiers.EMPTY);
+    }
   }
 
   class EmojiGroupButton extends Button implements View.OnTouchListener

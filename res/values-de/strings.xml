@@ -115,6 +115,8 @@
     <string name="key_descr_zwnj">Bindehemmer</string>
     <string name="key_descr_nbsp">Geschütztes Leerzeichen</string>
     <string name="key_descr_nnbsp">Schmales geschütztes Leerzeichen</string>
+    <string name="emoji_search_hint">Emoji suchen</string>
+    <string name="emoji_search_close">Suche schließen</string>
     <string name="clipboard_history_heading">Zuletzt kopierter Text</string>
     <string name="clipboard_pin_heading">Angeheftet</string>
     <string name="clipboard_remove_confirm">Aus der Zwischenablage entfernen?</string>

@@ -46,6 +46,8 @@ public final class KeyEventHandler
   /** Remember the action that was handled. This is used by autocorrect. */
   LastAction _last_action = null;
   LastAction _next_last_action = null;
+  /** If not [null], receives what is typed instead of the editor. */
+  TextCapture _capture = null;
 
   public KeyEventHandler(IReceiver recv, Suggestions sg)
   {
@@ -76,6 +78,55 @@ public final class KeyEventHandler
     _learn_undone_autocomplete = false;
   }
 
+  /** Redirect what is typed to [capture] until this is called again with
+      [null]. */
+  public void set_capture(TextCapture capture)
+  {
+    // Release the modifiers that were sent to the editor.
+    if (capture != null)
+      update_meta_state(Pointers.Modifiers.EMPTY);
+    _capture = capture;
+  }
+
+  /** Handle a key while [_capture] is set. Returns [false] if the key should be
+      handled normally. Keys that would act on the editor are ignored. */
+  boolean capture_key(KeyValue key)
+  {
+    switch (key.getKind())
+    {
+      case Char: _capture.capture_text(String.valueOf(key.getChar())); return true;
+      case String: _capture.capture_text(key.getString()); return true;
+      case Editing:
+        switch (key.getEditing())
+        {
+          case SPACE_BAR: _capture.capture_text(" "); break;
+          case BACKSPACE: _capture.capture_backspace(); break;
+          case DELETE_WORD: _capture.capture_clear(); break;
+          default: break;
+        }
+        return true;
+      case Keyevent:
+        switch (key.getKeyevent())
+        {
+          case KeyEvent.KEYCODE_ENTER: _capture.capture_enter(); break;
+          case KeyEvent.KEYCODE_DEL: _capture.capture_backspace(); break;
+          case KeyEvent.KEYCODE_ESCAPE: _capture.capture_cancel(); break;
+          default: break;
+        }
+        return true;
+      case Event:
+        if (key.getEvent() != KeyValue.Event.ACTION)
+          return false;
+        _capture.capture_enter();
+        return true;
+      case Slider:
+      case Macro:
+      case Stateful:
+        return true;
+      default: return false; // Modifiers and compose
+    }
+  }
+
   /** Selection has been updated. */
   public void selection_updated(int oldSelStart, int newSelStart, int newSelEnd)
   {
@@ -90,7 +141,7 @@ public final class KeyEventHandler
   @Override
   public void key_down(KeyValue key, boolean isSwipe)
   {
-    if (key == null)
+    if (key == null || _capture != null)
       return;
     // Stop auto capitalisation when pressing some keys
     switch (key.getKind())
@@ -123,6 +174,8 @@ public final class KeyEventHandler
   {
     if (key == null)
       return;
+    if (_capture != null && capture_key(key))
+      return;
     _next_last_action = LastAction.OTHER;
     Pointers.Modifiers old_mods = _mods;
     update_meta_state(mods);
@@ -146,6 +199,8 @@ public final class KeyEventHandler
   @Override
   public void mods_changed(Pointers.Modifiers mods, Pointers.ShiftState shift_state)
   {
+    if (_capture != null)
+      return;
     update_meta_state(mods);
     Suggestions.CandidateCase candidate_case = candidate_case_for_shift(shift_state);
     if (_suggestions.set_candidate_case(candidate_case))
@@ -768,6 +823,16 @@ public final class KeyEventHandler
     {
       send_key_down_up(KeyEvent.KEYCODE_DEL);
     }
+  }
+
+  /** See [set_capture]. */
+  public static interface TextCapture
+  {
+    public void capture_text(String text);
+    public void capture_backspace();
+    public void capture_clear();
+    public void capture_enter();
+    public void capture_cancel();
   }
 
   public static interface IReceiver extends Suggestions.Callback

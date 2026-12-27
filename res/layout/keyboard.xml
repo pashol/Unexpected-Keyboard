@@ -6,5 +6,15 @@
     <TextView android:id="@+id/candidates_middle" style="@style/candidates_item"/>
     <TextView android:id="@+id/candidates_right" style="@style/candidates_item"/>
   </juloo.keyboard2.suggestions.CandidatesView>
+  <juloo.keyboard2.suggestions.InlineAutofillView android:id="@+id/inline_autofill_view" android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none" android:fillViewport="true" android:visibility="gone">
+    <LinearLayout android:id="@+id/inline_autofill_items" android:layout_width="wrap_content" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center" android:paddingEnd="@dimen/candidates_gap"/>
+  </juloo.keyboard2.suggestions.InlineAutofillView>
+  <juloo.keyboard2.EmojiSearchView android:id="@+id/emoji_search_view" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:visibility="gone">
+    <TextView android:id="@+id/emoji_search_query" style="@style/emojiSearchQuery" android:hint="@string/emoji_search_hint"/>
+    <HorizontalScrollView android:id="@+id/emoji_search_scroll" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="2" android:scrollbars="none" android:fillViewport="true">
+      <LinearLayout android:id="@+id/emoji_search_results" android:layout_width="wrap_content" android:layout_height="match_parent" android:orientation="horizontal"/>
+    </HorizontalScrollView>
+    <TextView android:id="@+id/emoji_search_close" style="@style/emojiSearchClose" android:text="✕" android:contentDescription="@string/emoji_search_close"/>
+  </juloo.keyboard2.EmojiSearchView>
   <juloo.keyboard2.Keyboard2View android:id="@+id/keyboard_view" android:layout_width="match_parent" android:layout_height="wrap_content"/>
 </LinearLayout>

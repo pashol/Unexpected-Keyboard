@@ -1,5 +1,6 @@
 package juloo.keyboard2;
 
+import android.annotation.TargetApi;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -8,6 +9,7 @@ import android.content.res.AssetManager;
 import android.graphics.drawable.Drawable;
 import android.inputmethodservice.InputMethodService;
 import android.os.Build.VERSION;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.text.InputType;
@@ -15,6 +17,8 @@ import android.util.Log;
 import android.util.LogPrinter;
 import android.view.*;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InlineSuggestionsRequest;
+import android.view.inputmethod.InlineSuggestionsResponse;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
 import android.view.inputmethod.InputMethodSubtype;
@@ -37,6 +41,7 @@ import juloo.keyboard2.dict.Dictionaries;
 import juloo.keyboard2.dict.DictionariesActivity;
 import juloo.keyboard2.prefs.LayoutsPreference;
 import juloo.keyboard2.suggestions.CandidatesView;
+import juloo.keyboard2.suggestions.InlineAutofillView;
 import juloo.keyboard2.suggestions.Suggestions;
 import juloo.keyboard2.suggestions.UserDictionary;
 import juloo.keyboard2.prediction.EditorPredictionPolicy;
@@ -49,12 +54,16 @@ import juloo.keyboard2.prediction.PredictionRequest;
 import juloo.keyboard2.prediction.PredictionSessionController;
 
 public class Keyboard2 extends InputMethodService
-  implements SharedPreferences.OnSharedPreferenceChangeListener
+  implements SharedPreferences.OnSharedPreferenceChangeListener,
+             EmojiSearchView.Callback
 {
   /** The view containing the keyboard and candidates view. */
   private ViewGroup _keyboard_container_view;
   private Keyboard2View _keyboard_layout_view;
   private CandidatesView _candidates_view;
+  private InlineAutofillView _inline_autofill_view;
+  private EmojiSearchView _emoji_search_view;
+  private boolean _emoji_search_active = false;
   private Suggestions _suggestions;
   private KeyEventHandler _keyeventhandler;
   private final PredictionSessionController _prediction_session =
@@ -189,6 +198,8 @@ public class Keyboard2 extends InputMethodService
     _keyboard_container_view = (ViewGroup)inflate_view(R.layout.keyboard);
     _keyboard_layout_view = (Keyboard2View)_keyboard_container_view.findViewById(R.id.keyboard_view);
     _candidates_view = (CandidatesView)_keyboard_container_view.findViewById(R.id.candidates_view);
+    _inline_autofill_view = (InlineAutofillView)_keyboard_container_view.findViewById(R.id.inline_autofill_view);
+    _emoji_search_view = (EmojiSearchView)_keyboard_container_view.findViewById(R.id.emoji_search_view);
   }
 
   InputMethodManager get_imm()
@@ -229,15 +240,90 @@ public class Keyboard2 extends InputMethodService
     _config.emoji_dictionary = Dictionaries.find_by_name(dicts, "emoji");
   }
 
+  /** Refresh the row above the keyboard, which shows either the emoji search,
+      the autofill suggestions or the candidates view. */
   private void refresh_candidates_view()
   {
+    boolean show_autofill = !_emoji_search_active
+      && _inline_autofill_view.has_suggestions();
+    if (show_autofill)
+      _inline_autofill_view.refresh_config(_config);
+    _inline_autofill_view.setVisibility(show_autofill ? View.VISIBLE : View.GONE);
     boolean should_show =
-      _config.suggestions_enabled
+      !_emoji_search_active
+      && !show_autofill
+      && _config.suggestions_enabled
       && _config.editor_config.should_show_candidates_view
       && !_config.split_layout;
     if (should_show)
       _candidates_view.refresh_config(_config);
     _candidates_view.setVisibility(should_show ? View.VISIBLE : View.GONE);
+  }
+
+  private void start_emoji_search()
+  {
+    _emoji_search_active = true;
+    _emoji_search_view.start(_config, this);
+    _keyeventhandler.set_capture(_emoji_search_view);
+    refresh_candidates_view();
+    // Make sure that letters can be typed, even in a numeric field.
+    _currentSpecialLayout = null;
+    _keyboard_layout_view.setKeyboard(current_layout());
+    setInputView(_keyboard_container_view);
+  }
+
+  private void stop_emoji_search()
+  {
+    if (!_emoji_search_active)
+      return;
+    _emoji_search_active = false;
+    _keyeventhandler.set_capture(null);
+    _emoji_search_view.stop();
+    refresh_candidates_view();
+    _keyeventhandler.refresh_suggestions();
+    _currentSpecialLayout = refresh_special_layout();
+    _keyboard_layout_view.setKeyboard(current_layout());
+  }
+
+  private EmojiGridView get_emoji_grid()
+  {
+    if (_emojiPane == null)
+      _emojiPane = (ViewGroup)inflate_view(R.layout.emoji_pane);
+    return (EmojiGridView)_emojiPane.findViewById(R.id.emoji_grid);
+  }
+
+  @Override
+  public void emoji_search_picked(String emoji)
+  {
+    // Stop capturing before sending the emoji to the editor.
+    stop_emoji_search();
+    EmojiGridView grid = get_emoji_grid(); // Initializes [Emoji]
+    Emoji e = Emoji.getEmojiByString(emoji);
+    if (e != null)
+      grid.enter_emoji(e);
+  }
+
+  @Override
+  public void emoji_search_cancelled()
+  {
+    stop_emoji_search();
+  }
+
+  @TargetApi(30)
+  @Override
+  public InlineSuggestionsRequest onCreateInlineSuggestionsRequest(Bundle ui_extras)
+  {
+    return InlineAutofillView.create_request(this, _config);
+  }
+
+  /** Called with an empty response when the suggestions should be removed. */
+  @TargetApi(30)
+  @Override
+  public boolean onInlineSuggestionsResponse(InlineSuggestionsResponse response)
+  {
+    _inline_autofill_view.set_suggestions(response.getInlineSuggestions(),
+        () -> refresh_candidates_view());
+    return true;
   }
 
   /** Might re-create the keyboard view. [_keyboard_layout_view.setKeyboard()] and
@@ -251,6 +337,7 @@ public class Keyboard2 extends InputMethodService
     // Refreshing the theme config requires re-creating the views
     if (prev_theme != _config.theme)
     {
+      stop_emoji_search();
       create_keyboard_view();
       _emojiPane = null;
       _clipboard_pane = null;
@@ -283,6 +370,7 @@ public class Keyboard2 extends InputMethodService
   @Override
   public void onStartInputView(EditorInfo info, boolean restarting)
   {
+    stop_emoji_search();
     _config.editor_config.refresh(info, getResources());
     refresh_config();
     _currentSpecialLayout = refresh_special_layout();
@@ -480,6 +568,7 @@ public class Keyboard2 extends InputMethodService
   public void onFinishInputView(boolean finishingInput)
   {
     super.onFinishInputView(finishingInput);
+    stop_emoji_search();
     _prediction_generation++;
     _prediction_session.finish();
     if (_suggestions != null)
@@ -554,12 +643,17 @@ public class Keyboard2 extends InputMethodService
           break;
 
         case SWITCH_EMOJI:
-          if (_emojiPane == null)
-            _emojiPane = (ViewGroup)inflate_view(R.layout.emoji_pane);
+          stop_emoji_search();
+          get_emoji_grid();
           setInputView(_emojiPane);
           break;
 
+        case SEARCH_EMOJI:
+          start_emoji_search();
+          break;
+
         case SWITCH_CLIPBOARD:
+          stop_emoji_search();
           if (_clipboard_pane == null)
             _clipboard_pane = (ViewGroup)inflate_view(R.layout.clipboard_pane);
           setInputView(_clipboard_pane);
