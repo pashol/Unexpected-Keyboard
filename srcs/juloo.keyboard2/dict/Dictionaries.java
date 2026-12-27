@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import juloo.cdict.Cdict;
+import juloo.keyboard2.DirectBootAwarePreferences;
 import juloo.keyboard2.Logs;
 import juloo.keyboard2.Utils;
 
@@ -22,7 +23,13 @@ public final class Dictionaries
   public static Dictionaries instance(Context ctx)
   {
     if (_instance == null)
-      _instance = new Dictionaries(ctx);
+    {
+      // Device protected storage so the installed dictionaries are known during
+      // direct boot, when credential protected storage is locked.
+      SharedPreferences prefs =
+        DirectBootAwarePreferences.get_protected_prefs(ctx, "dictionaries");
+      _instance = new Dictionaries(ctx, prefs);
+    }
     return _instance;
   }
 
@@ -41,12 +48,20 @@ public final class Dictionaries
   {
     if (_loaded_dictionaries.containsKey(dict_name))
       return _loaded_dictionaries.get(dict_name);
+    migrate_prefs();
     Cdict[] dict = load_uncached(dict_name);
-    _loaded_dictionaries.put(dict_name, dict);
+    // Don't remember failures, the dictionary files can't be read until the
+    // device is unlocked.
+    if (dict != null)
+      _loaded_dictionaries.put(dict_name, dict);
     return dict;
   }
 
-  public Set<String> get_installed() { return _installed_dictionaries; }
+  public Set<String> get_installed()
+  {
+    migrate_prefs();
+    return _installed_dictionaries;
+  }
 
   public void install(String dict_name, byte[] data) throws IOException
   {
@@ -85,32 +100,46 @@ public final class Dictionaries
 
   Context _context;
   Set<String> _installed_dictionaries;
-  /** Might be 'null' when safe storage is not available. */
   SharedPreferences _shared_prefs;
   Map<String, Cdict[]> _loaded_dictionaries;
+  /** Whether the list of installed dictionaries might still have to be copied
+      from credential protected storage, used by older versions. */
+  boolean _need_migration;
 
   static Dictionaries _instance = null;
 
   static final String PREF_INSTALLED_DICTS = "installed";
 
-  Dictionaries(Context ctx)
+  Dictionaries(Context ctx, SharedPreferences prefs)
   {
     _context = ctx;
+    _shared_prefs = prefs;
     _installed_dictionaries = new HashSet();
     _loaded_dictionaries = new TreeMap<String, Cdict[]>();
-    load_prefs();
+    Set<String> installed = prefs.getStringSet(PREF_INSTALLED_DICTS, null);
+    if (installed != null)
+      _installed_dictionaries.addAll(installed);
+    _need_migration = installed == null;
+    migrate_prefs();
   }
 
-  void load_prefs()
+  /** Fails when the device is locked, in which case it is attempted again
+      later. */
+  void migrate_prefs()
   {
-    _shared_prefs = null;
+    if (!_need_migration)
+      return;
     try
     {
-      _shared_prefs =
-        _context.getSharedPreferences("dictionaries", Context.MODE_PRIVATE);
-      Set<String> s = _shared_prefs.getStringSet(PREF_INSTALLED_DICTS, null);
+      Set<String> s =
+        _context.getSharedPreferences("dictionaries", Context.MODE_PRIVATE)
+        .getStringSet(PREF_INSTALLED_DICTS, null);
+      _need_migration = false;
       if (s != null)
+      {
         _installed_dictionaries.addAll(s);
+        save();
+      }
     }
     catch (Exception e)
     {
@@ -135,8 +164,6 @@ public final class Dictionaries
 
   void save()
   {
-    if (_shared_prefs == null)
-      return;
     _shared_prefs.edit()
       .putStringSet(PREF_INSTALLED_DICTS, _installed_dictionaries)
       .commit();
