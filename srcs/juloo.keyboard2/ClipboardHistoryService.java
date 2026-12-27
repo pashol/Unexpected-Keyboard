@@ -1,9 +1,11 @@
 package juloo.keyboard2;
 
 import android.content.ClipData;
+import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.os.Build.VERSION;
+import android.os.PersistableBundle;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -52,6 +54,10 @@ public final class ClipboardHistoryService
       forgotten as soon as the app stops. */
   public static final int MAX_HISTORY_SIZE = 6;
 
+  /** Same as [ClipDescription.EXTRA_IS_SENSITIVE], which was added in API 33.
+      Apps are asked to use this literal on older versions. */
+  static final String EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE";
+
   static ClipboardHistoryService _service = null;
   static ClipboardPasteCallback _paste_callback = null;
 
@@ -82,26 +88,15 @@ public final class ClipboardHistoryService
     return dst;
   }
 
-  /** This will call [on_clipboard_history_change]. */
+  /** Remove every entries equal to [clip] from the history. The system
+      clipboard is left untouched: this is used when pinning an entry, which must
+      remain pastable. This will call [on_clipboard_history_change]. */
   public synchronized void remove_history_entry(String clip)
   {
-    int last_pos = _history.size() - 1;
-    boolean last_pos_changed = false;
-    for (int pos = last_pos; pos >= 0; pos--)
+    for (int pos = _history.size() - 1; pos >= 0; pos--)
     {
-      if (!_history.get(pos).content.equals(clip))
-        continue;
-      // Removing the current clipboard, clear the system clipboard.
-      if (pos == last_pos)
-        last_pos_changed = true;
-      _history.remove(pos);
-    }
-    if (last_pos_changed)
-    {
-      if (VERSION.SDK_INT >= 28)
-        _cm.clearPrimaryClip();
-      else
-        _cm.setText("");
+      if (_history.get(pos).content.equals(clip))
+        _history.remove(pos);
     }
     if (_listener != null)
       _listener.on_clipboard_history_change();
@@ -137,13 +132,24 @@ public final class ClipboardHistoryService
     public void on_clipboard_history_change();
   }
 
-  /** Add what is currently in the system clipboard into the history. */
+  /** Whether the app that made the clip marked it as sensitive, for example a
+      password manager. */
+  static boolean is_sensitive(ClipDescription desc)
+  {
+    if (VERSION.SDK_INT < 24 || desc == null)
+      return false;
+    PersistableBundle extras = desc.getExtras();
+    return extras != null && extras.getBoolean(EXTRA_IS_SENSITIVE, false);
+  }
+
+  /** Add what is currently in the system clipboard into the history. Sensitive
+      clips are ignored. */
   void add_current_clip()
   {
     ClipData clip = null;
     // getPrimaryClip might throw when the keyboard is disconnected.
     try { clip = _cm.getPrimaryClip(); } catch (Exception _e) {}
-    if (clip == null)
+    if (clip == null || is_sensitive(clip.getDescription()))
       return;
     int count = clip.getItemCount();
     for (int i = 0; i < count; i++)
