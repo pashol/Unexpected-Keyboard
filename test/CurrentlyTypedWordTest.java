@@ -130,42 +130,42 @@ public class CurrentlyTypedWordTest
   {
     assertEquals(Arrays.asList("two", "three", "four"),
         CurrentlyTypedWord.preceding_words_for_next_word("one two three four ",
-            true, ""));
+            true, false, ""));
   }
 
   @Test
   public void preceding_words_for_next_word_returns_none_for_empty_text_field()
   {
     assertEquals(Collections.emptyList(),
-        CurrentlyTypedWord.preceding_words_for_next_word("", true, ""));
+        CurrentlyTypedWord.preceding_words_for_next_word("", true, false, ""));
   }
 
   @Test
   public void preceding_words_for_next_word_requires_trailing_whitespace()
   {
     assertEquals(Collections.emptyList(),
-        CurrentlyTypedWord.preceding_words_for_next_word("one two", true, ""));
+        CurrentlyTypedWord.preceding_words_for_next_word("one two", true, false, ""));
   }
 
   @Test
   public void preceding_words_for_next_word_requires_known_context()
   {
     assertEquals(Collections.emptyList(),
-        CurrentlyTypedWord.preceding_words_for_next_word("one two ", false, ""));
+        CurrentlyTypedWord.preceding_words_for_next_word("one two ", false, false, ""));
   }
 
   @Test
   public void preceding_words_for_next_word_requires_empty_composing_word()
   {
     assertEquals(Collections.emptyList(),
-        CurrentlyTypedWord.preceding_words_for_next_word("one two ", true, "three"));
+        CurrentlyTypedWord.preceding_words_for_next_word("one two ", true, false, "three"));
   }
 
   @Test
   public void preceding_words_for_next_word_handles_repeated_whitespace()
   {
     assertEquals(Arrays.asList("one", "two"),
-        CurrentlyTypedWord.preceding_words_for_next_word("one\t  two\n ", true, ""));
+        CurrentlyTypedWord.preceding_words_for_next_word("one\t  two\n ", true, false, ""));
   }
 
   @Test
@@ -173,44 +173,41 @@ public class CurrentlyTypedWordTest
   {
     assertEquals(Arrays.asList("one", "two's", "three"),
         CurrentlyTypedWord.preceding_words_for_next_word("one, two's; three! ",
-            true, ""));
+            true, false, ""));
   }
 
   @Test
   public void preceding_words_for_next_word_preserves_supplementary_letters()
   {
     assertEquals(Arrays.asList("\ud801\udc37bc", "def"),
-        CurrentlyTypedWord.preceding_words_for_next_word("\ud801\udc37bc def ", true, ""));
+        CurrentlyTypedWord.preceding_words_for_next_word("\ud801\udc37bc def ", true, false, ""));
+  }
+
+  /** A full context window starting with [prefix] and ending with [suffix]. */
+  static String full_window(String prefix, String suffix)
+  {
+    return prefix + new String(new char[
+        CurrentlyTypedWord.SENTENCE_CONTEXT_LENGTH - prefix.length() - suffix.length()])
+          .replace('\0', ' ') + suffix;
   }
 
   @Test
-  public void preceding_words_for_next_word_rejects_full_window_starting_in_word()
+  public void preceding_words_for_next_word_ignores_truncated_first_word()
   {
-    String suffix = " one two ";
-    String full = "x" + new String(new char[
-        CurrentlyTypedWord.SENTENCE_CONTEXT_LENGTH - suffix.length() - 1])
-          .replace('\0', ' ') + suffix;
-
-    assertEquals(Collections.emptyList(),
-        CurrentlyTypedWord.preceding_words_for_next_word(full, true, ""));
     assertEquals(Arrays.asList("one", "two"),
-        CurrentlyTypedWord.preceding_words_for_next_word(suffix, true, ""));
-  }
-
-  @Test
-  public void preceding_words_for_next_word_rejects_full_window_starting_in_low_surrogate()
-  {
-    String suffix = " one ";
-    String full = "\udc00" + new String(new char[
-        CurrentlyTypedWord.SENTENCE_CONTEXT_LENGTH - suffix.length() - 1])
-          .replace('\0', ' ') + suffix;
-
+        CurrentlyTypedWord.preceding_words_for_next_word("trunc one two ", true, true, ""));
+    assertEquals(Arrays.asList("two", "three", "four"),
+        CurrentlyTypedWord.preceding_words_for_next_word("x one two three four ", true, true, ""));
     assertEquals(Collections.emptyList(),
-        CurrentlyTypedWord.preceding_words_for_next_word(full, true, ""));
+        CurrentlyTypedWord.preceding_words_for_next_word("trunc ", true, true, ""));
+    assertEquals(Arrays.asList("one"),
+        CurrentlyTypedWord.preceding_words_for_next_word("\udc37bc one ", true, true, ""));
+    assertEquals(Arrays.asList("whole", "one"),
+        CurrentlyTypedWord.preceding_words_for_next_word("whole one ", true, false, ""));
   }
 
   @Test
-  public void ambiguous_initial_context_stays_unusable_after_local_typing()
+  public void long_text_publishes_complete_words_and_never_the_truncated_one()
   {
     final List<List<String>> published = new ArrayList<>();
     CurrentlyTypedWord word = new CurrentlyTypedWord(null,
@@ -224,17 +221,16 @@ public class CurrentlyTypedWordTest
             published.add(words);
           }
         });
-    String suffix = " one two ";
-    String full = "x" + new String(new char[
-        CurrentlyTypedWord.SENTENCE_CONTEXT_LENGTH - suffix.length() - 1])
-          .replace('\0', ' ') + suffix;
     word._enabled = true;
-    word.set_current_word(full, true, true);
-    published.clear();
-
+    word.set_current_word(full_window("x", " one two "), true, true);
+    assertEquals(Arrays.asList("one", "two"), published.get(0));
     word.typed("three ");
+    assertEquals(Arrays.asList("one", "two", "three"), published.get(1));
 
-    assertEquals(Collections.emptyList(), published.get(0));
+    // The first word stays truncated after the window grew.
+    word.set_current_word(full_window("x", " "), true, true);
+    word.typed("three ");
+    assertEquals(Arrays.asList("three"), published.get(3));
   }
 
   @Test

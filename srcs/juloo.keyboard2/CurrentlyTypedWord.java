@@ -399,23 +399,25 @@ public final class CurrentlyTypedWord
   /** Return up to three complete words before an empty composition. */
   List<String> preceding_words_for_next_word()
   {
-    if (_has_selection || !_cursor_at_text_end || _context_ambiguous)
+    if (_has_selection || !_cursor_at_text_end)
       return Collections.emptyList();
     return preceding_words_for_next_word(_text_before_cursor, _context_known,
-        _w.toString());
+        _context_ambiguous, _w.toString());
   }
 
-  /** Return up to three complete words before an empty composition. */
+  /** Return up to three complete words before an empty composition. When
+      [contextAmbiguous] is true, the word at the start of [context] might be
+      truncated and is ignored. */
   static List<String> preceding_words_for_next_word(String context,
-      boolean contextKnown, String composingWord)
+      boolean contextKnown, boolean contextAmbiguous, String composingWord)
   {
     if (!contextKnown || composingWord.length() != 0 || context.length() == 0
-        || !Character.isWhitespace(context.codePointBefore(context.length()))
-        || context_is_ambiguous(context))
+        || !Character.isWhitespace(context.codePointBefore(context.length())))
       return Collections.emptyList();
     ArrayList<String> words = new ArrayList<>();
+    int truncated_end = contextAmbiguous ? truncated_word_end(context) : 0;
     int i = context.length();
-    while (i > 0 && words.size() < 3)
+    while (i > truncated_end && words.size() < 3)
     {
       while (i > 0 && !is_word_char(context.codePointBefore(i)))
       {
@@ -428,11 +430,21 @@ public final class CurrentlyTypedWord
         int c = context.codePointBefore(i);
         i -= Character.charCount(c);
       }
-      if (i != word_end)
+      if (i != word_end && word_end > truncated_end)
         words.add(context.substring(i, word_end));
     }
     Collections.reverse(words);
     return words;
+  }
+
+  /** End of the possibly truncated word at the start of [context]. */
+  static int truncated_word_end(String context)
+  {
+    // The first half of a surrogate pair might have been cut.
+    int i = Character.isLowSurrogate(context.charAt(0)) ? 1 : 0;
+    while (i < context.length() && is_word_char(context.codePointAt(i)))
+      i += Character.charCount(context.codePointAt(i));
+    return i;
   }
 
   static boolean context_is_ambiguous(CharSequence context)
