@@ -31,26 +31,25 @@
     <item name="android:gravity">center</item>
   </style>
   <style name="change_dictionary">
-    <item name="android:layout_width">@dimen/candidates_btn_width</item>
-    <item name="android:layout_height">@dimen/candidates_btn_width</item>
+    <item name="android:layout_width">wrap_content</item>
+    <item name="android:layout_height">@dimen/candidates_btn_height</item>
+    <item name="android:minWidth">@dimen/candidates_btn_height</item>
+    <item name="android:minHeight">0dp</item>
     <item name="android:layout_weight">0</item>
     <item name="android:layout_gravity">center_vertical</item>
+    <item name="android:layout_marginStart">@dimen/candidates_gap</item>
     <item name="android:padding">@dimen/candidates_suggestions_padding</item>
     <item name="android:background">@drawable/btn_change_dictionary</item>
     <item name="android:gravity">center</item>
+    <item name="android:textColor">?attr/colorLabel</item>
+    <item name="android:textSize">14sp</item>
+    <item name="android:maxLines">1</item>
   </style>
   <style name="candidates_status">
     <item name="android:layout_width">match_parent</item>
     <item name="android:layout_height">wrap_content</item>
     <item name="android:gravity">center</item>
     <item name="android:textColor">?attr/colorLabel</item>
-  </style>
-  <style name="candidates_lang_name">
-    <item name="android:layout_width">match_parent</item>
-    <item name="android:layout_height">wrap_content</item>
-    <item name="android:gravity">end|center_vertical</item>
-    <item name="android:textColor">?attr/colorSubLabel</item>
-    <item name="android:layout_marginEnd">@dimen/candidates_gap</item>
   </style>
   <!-- Emoji pane -->
   <style name="emojiTypeButton">

@@ -7,6 +7,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -91,6 +92,40 @@ public final class Dictionaries
     _shared_prefs.edit()
       .putString(dict_selection_pref_name(config), dict_name)
       .apply();
+  }
+
+  /** The installed dictionary to switch to from [current]. Return [null] if
+      there isn't exactly one alternative, the user must choose from a list. */
+  public static String other_dictionary(Set<String> installed, String current)
+  {
+    if (installed.size() != 2 || !installed.contains(current))
+      return null;
+    for (String name : installed)
+      if (!name.equals(current))
+        return name;
+    return null;
+  }
+
+  /** Short label for a dictionary, for example ["DE"] for ["de_CH"]. The region
+      is included if an other installed dictionary has the same language. */
+  public static String short_label(Set<String> installed, String dict_name)
+  {
+    String lang = language_of(dict_name);
+    for (String name : installed)
+      if (!name.equals(dict_name) && language_of(name).equals(lang))
+        return language_tag(dict_name).toUpperCase(Locale.ROOT);
+    return lang.toUpperCase(Locale.ROOT);
+  }
+
+  /** Language tag of a dictionary, for example ["de-CH"] for ["de_CH"]. */
+  public static String language_tag(String dict_name)
+  {
+    return dict_name.replace('_', '-');
+  }
+
+  static String language_of(String dict_name)
+  {
+    return language_tag(dict_name).split("-", 2)[0];
   }
 
   public void install(String dict_name, byte[] data) throws IOException
@@ -213,8 +248,13 @@ public final class Dictionaries
 
   static String dict_selection_pref_name(Config config)
   {
-    String lang_tag = (config.device_locales.default_ != null) ?
-      config.device_locales.default_.lang_tag : "";
-    return "selection:" + lang_tag + "-" + config.current_layout_index();
+    return dict_selection_pref_name(config.current_layout_index());
+  }
+
+  /** Doesn't depend on the current subtype, changing it must not override the
+      dictionary chosen by the user. */
+  static String dict_selection_pref_name(int layout_index)
+  {
+    return "selection:layout-" + layout_index;
   }
 }

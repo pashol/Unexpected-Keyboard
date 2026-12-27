@@ -98,6 +98,7 @@ public class Keyboard2 extends InputMethodService
     refresh_current_dictionary();
     refresh_candidates_view();
     set_layout(_config.current_layout());
+    refresh_predictions();
   }
 
   void setSpecialLayout(KeyboardData l)
@@ -148,6 +149,7 @@ public class Keyboard2 extends InputMethodService
     _keyboard_container_view = (ViewGroup)inflate_view(R.layout.keyboard);
     _keyboard_layout_view = (Keyboard2View)_keyboard_container_view.findViewById(R.id.keyboard_view);
     _candidates_view = (CandidatesView)_keyboard_container_view.findViewById(R.id.candidates_view);
+    _candidates_view.set_dictionary_switch_listener(() -> switch_dictionary());
     _inline_autofill_view = (InlineAutofillView)_keyboard_container_view.findViewById(R.id.inline_autofill_view);
     _emoji_search_view = (EmojiSearchView)_keyboard_container_view.findViewById(R.id.emoji_search_view);
   }
@@ -167,7 +169,8 @@ public class Keyboard2 extends InputMethodService
     _config.should_show_dictionary_switch =
       (_config.device_locales.installed.size() > 0);
     String dict_name = _dictionaries.get_selected(_config);
-    if (dict_name == null)
+    // The selected dictionary might have been uninstalled.
+    if (dict_name == null || !_dictionaries.get_installed().contains(dict_name))
       dict_name = (_config.device_locales.default_ != null) ?
         _config.device_locales.default_.dictionary : null;
     _dictionaries.set_current_dictionary(_config, dict_name);
@@ -180,6 +183,27 @@ public class Keyboard2 extends InputMethodService
     _dictionaries.set_selected(_config, dict_name);
     refresh_current_dictionary();
     refresh_candidates_view();
+    refresh_predictions();
+  }
+
+  /** Switch to the other dictionary if exactly two are installed, open the
+      dictionary switcher otherwise. */
+  private void switch_dictionary()
+  {
+    String other = Dictionaries.other_dictionary(
+        _dictionaries.get_installed(), _config.current_dictionary_name);
+    if (other != null)
+      select_dictionary(other);
+    else
+      _config.handler.key_up(KeyValue.getKeyByName("change_dictionary"),
+          Pointers.Modifiers.EMPTY);
+  }
+
+  /** Must be called after the current dictionary changed. */
+  private void refresh_predictions()
+  {
+    rebuild_prediction_controller(getCurrentInputEditorInfo());
+    _keyeventhandler.refresh_suggestions();
   }
 
   /** Refresh the row above the keyboard, which shows either the emoji search,
@@ -310,7 +334,8 @@ public class Keyboard2 extends InputMethodService
     Logs.debug_startup_input_view(info, _config);
   }
 
-  /** Language tag of the predictions to use for the given editor. [null] if
+  /** Language tag of the predictions to use for the given editor. Follows the
+      current dictionary, or the subtype if no dictionary is in use. [null] if
       predictions are disabled. */
   private String prediction_language(EditorInfo info)
   {
@@ -318,10 +343,13 @@ public class Keyboard2 extends InputMethodService
     boolean input_allowed = info != null
       && EditorPredictionPolicy.allow_next_word(info.inputType);
     DeviceLocales.Loc locale = _config.device_locales.default_;
+    String lang = (_config.current_dictionary_name != null) ?
+      Dictionaries.language_tag(_config.current_dictionary_name) :
+      (locale != null) ? locale.lang_tag : null;
     Logs.debug("NextWord: controller enabled=" + enabled
         + " inputAllowed=" + input_allowed
-        + " localePresent=" + (locale != null));
-    return (enabled && input_allowed && locale != null) ? locale.lang_tag : null;
+        + " languagePresent=" + (lang != null));
+    return (enabled && input_allowed) ? lang : null;
   }
 
   private void rebuild_prediction_controller(EditorInfo info)
@@ -485,8 +513,7 @@ public class Keyboard2 extends InputMethodService
     refresh_current_dictionary();
     refresh_candidates_view();
     set_layout(_config.current_layout());
-    rebuild_prediction_controller(getCurrentInputEditorInfo());
-    _keyeventhandler.refresh_suggestions();
+    refresh_predictions();
   }
 
   @Override

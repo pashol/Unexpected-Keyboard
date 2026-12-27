@@ -9,6 +9,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.MotionEvent;
 import android.view.inputmethod.EditorInfo;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.util.ArrayList;
@@ -18,6 +19,7 @@ import juloo.keyboard2.Config;
 import juloo.keyboard2.KeyValue;
 import juloo.keyboard2.Pointers;
 import juloo.keyboard2.R;
+import juloo.keyboard2.dict.Dictionaries;
 import juloo.keyboard2.dict.SupportedDictionaries;
 
 public class CandidatesView extends LinearLayout
@@ -40,10 +42,10 @@ public class CandidatesView extends LinearLayout
       shown. Might be [null]. */
   View _status_no_dict = null;
 
-  View _dictionary_switch_button;
+  /** Shows the current language. */
+  Button _dictionary_switch_button;
+  Runnable _dictionary_switch_listener = null;
   boolean should_show_dictionary_switch = false;
-
-  TextView _lang_name_view;
 
   public CandidatesView(Context context, AttributeSet attrs)
   {
@@ -59,7 +61,6 @@ public class CandidatesView extends LinearLayout
     setup_item_view(2, R.id.candidates_left);
     setup_item_view(3, R.id.candidates_emoji);
     setup_dictionary_switch_button();
-    _lang_name_view = (TextView)findViewById(R.id.candidates_lang_name);
   }
 
   public void set_candidates(Suggestions s)
@@ -93,7 +94,6 @@ public class CandidatesView extends LinearLayout
     int dict_vis =
       (should_show_dictionary_switch && s.count == 0) ? View.VISIBLE : View.GONE;
     _dictionary_switch_button.setVisibility(dict_vis);
-    _lang_name_view.setVisibility(dict_vis);
   }
 
   void clear_candidates()
@@ -118,12 +118,33 @@ public class CandidatesView extends LinearLayout
       _status_no_dict.setVisibility(View.GONE);
     should_show_dictionary_switch = config.should_show_dictionary_switch;
     set_sizes(config);
-    SupportedDictionaries sd = SupportedDictionaries.get(getResources());
-    if (config.current_dictionary_name == null)
-      _lang_name_view.setText(R.string.dictionary_switcher_title);
-    else
-      _lang_name_view.setText(
-          sd.get_display_name(config.current_dictionary_name));
+    refresh_dictionary_switch_button(config.current_dictionary_name);
+  }
+
+  /** Show the short name of the current language or an icon if no dictionary is
+      in use. */
+  void refresh_dictionary_switch_button(String dict_name)
+  {
+    Button b = _dictionary_switch_button;
+    String title = getResources().getString(R.string.dictionary_switcher_title);
+    if (dict_name == null)
+    {
+      b.setText("");
+      b.setBackgroundResource(R.drawable.btn_change_dictionary);
+      b.setContentDescription(title);
+      return;
+    }
+    b.setText(Dictionaries.short_label(
+          Dictionaries.instance(getContext()).get_installed(), dict_name));
+    b.setBackgroundResource(R.drawable.suggestions_item_background);
+    b.setContentDescription(title + ": " + SupportedDictionaries
+        .get(getResources()).get_display_name(dict_name));
+  }
+
+  /** Called when the button showing the current language is tapped. */
+  public void set_dictionary_switch_listener(Runnable listener)
+  {
+    _dictionary_switch_listener = listener;
   }
 
   /** Height of the suggestion row, about as high as a keyboard row. */
@@ -271,15 +292,26 @@ public class CandidatesView extends LinearLayout
 
   void setup_dictionary_switch_button()
   {
-    _dictionary_switch_button = findViewById(R.id.dictionary_switch);
+    _dictionary_switch_button = (Button)findViewById(R.id.dictionary_switch);
     _dictionary_switch_button.setOnClickListener(new View.OnClickListener()
         {
           @Override
           public void onClick(View _v)
           {
+            if (_dictionary_switch_listener != null)
+              _dictionary_switch_listener.run();
+          }
+        });
+    // Always show the list on long press.
+    _dictionary_switch_button.setOnLongClickListener(new View.OnLongClickListener()
+        {
+          @Override
+          public boolean onLongClick(View _v)
+          {
             Config.globalConfig().handler.key_up(
                 KeyValue.getKeyByName("change_dictionary"),
                 Pointers.Modifiers.EMPTY);
+            return true;
           }
         });
   }
