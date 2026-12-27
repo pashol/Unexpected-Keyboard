@@ -371,10 +371,15 @@ public class KeyEventHandlerTest
   public void learning_adds_unknown_words_only_when_enabled() throws Exception
   {
     UserDictionary dictionary = dictionary();
-    assertTrue(KeyEventHandler.learn_word(dictionary, true, false, "unusual", " "));
+    assertFalse(KeyEventHandler.learn_word(dictionary, true, false, "unusual", " ", false));
+    assertFalse(dictionary.contains("unusual"));
+    assertTrue(KeyEventHandler.learn_word(dictionary, true, false, "unusual", " ", false));
     assertTrue(dictionary.contains("unusual"));
-    assertFalse(KeyEventHandler.learn_word(dictionary, false, false, "disabled", " "));
-    assertFalse(KeyEventHandler.learn_word(dictionary, true, true, "known", " "));
+    for (int i = 0; i < 2; i++)
+    {
+      assertFalse(KeyEventHandler.learn_word(dictionary, false, false, "disabled", " ", false));
+      assertFalse(KeyEventHandler.learn_word(dictionary, true, true, "known", " ", false));
+    }
   }
 
   @Test
@@ -383,7 +388,7 @@ public class KeyEventHandlerTest
   {
     UserDictionary dictionary = dictionary();
     assertTrue(KeyEventHandler.should_learn_after_autocomplete_undo(true, "typed", "."));
-    assertTrue(KeyEventHandler.learn_word(dictionary, true, false, "typed", "."));
+    assertTrue(KeyEventHandler.learn_word(dictionary, true, false, "typed", ".", true));
     assertTrue(dictionary.contains("typed"));
   }
 
@@ -416,9 +421,14 @@ public class KeyEventHandlerTest
     handler.refresh_typing_config(false, false, false);
     handler._typedword.set_current_word("disabled");
     handler.send_text(" ");
+    handler._typedword.set_current_word("disabled");
+    handler.send_text(" ");
     assertFalse(dictionary.contains("disabled"));
 
     handler.refresh_typing_config(false, false, true);
+    handler._typedword.set_current_word("unknown");
+    handler.send_text(" ");
+    assertFalse(dictionary.contains("unknown"));
     handler._typedword.set_current_word("unknown");
     handler.send_text(" ");
     assertTrue(dictionary.contains("unknown"));
@@ -590,11 +600,50 @@ public class KeyEventHandlerTest
     Config config = config_with_initial_text("", "");
     config.user_dictionary_enabled = true;
     KeyEventHandler handler = started_handler(new FakeInputConnection(), config);
-    type(handler, "secret ");
+    type(handler, "secret secret ");
     assertFalse(dictionary.contains("secret"));
     config.editor_config.allow_learning = true;
     type(handler, "public ");
+    assertFalse(dictionary.contains("public"));
+    type(handler, "public ");
     assertTrue(dictionary.contains("public"));
+  }
+
+  @Test
+  public void tapping_the_typed_word_learns_it_immediately() throws Exception
+  {
+    UserDictionary dictionary = dictionary();
+    set_user_dictionary_instance(dictionary);
+    Config config = config_with_initial_text("", "");
+    config.user_dictionary_enabled = true;
+    KeyEventHandler handler = started_handler(new FakeInputConnection(), config);
+    type(handler, "secret");
+    handler.suggestion_entered("secret");
+    assertFalse(dictionary.contains("secret"));
+    config.editor_config.allow_learning = true;
+    type(handler, "zürileu");
+    handler.suggestion_entered("zürileu");
+    assertTrue(dictionary.contains("zürileu"));
+    type(handler, "zür");
+    handler.suggestion_entered("Zürich");
+    assertFalse(dictionary.contains("Zürich"));
+  }
+
+  @Test
+  public void tapped_personal_words_are_ranked_higher() throws Exception
+  {
+    UserDictionary dictionary = dictionary();
+    dictionary.add("Annabelle");
+    dictionary.add("Annika");
+    set_user_dictionary_instance(dictionary);
+    Config config = config_with_initial_text("", "");
+    config.user_dictionary_enabled = true;
+    config.editor_config.allow_learning = true;
+    KeyEventHandler handler = started_handler(new FakeInputConnection(), config);
+    type(handler, "ann");
+    handler.suggestion_entered("Annika");
+    assertArrayEquals(new String[] { "Annika", "Annabelle" },
+        dictionary.find_prefix("ann", 2));
   }
 
   @Test

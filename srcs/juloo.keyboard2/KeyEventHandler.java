@@ -223,6 +223,7 @@ public final class KeyEventHandler
   {
     boolean add_space = (_config == null || _config.suggestions_add_space)
       && !is_space_after_typed_word();
+    learn_entered_suggestion(text);
     replace_suggestion(add_space ? text + " " : text, false);
     last_replaced_word = null;
     last_replacement = null;
@@ -871,14 +872,34 @@ public final class KeyEventHandler
       return;
     }
     String word = _typedword.get();
+    // The user insisted on this word if autocomplete was undone.
+    learn_word(UserDictionary.instance(), _user_dictionary_enabled,
+        is_in_main_dictionary(word), word, delimiter, _learn_undone_autocomplete);
+    _learn_undone_autocomplete = false;
+  }
+
+  /** The user tapped a suggestion. Must be called before the typed word is
+      replaced. Tapping the word exactly as it was typed confirms that it's not
+      a typo. */
+  void learn_entered_suggestion(String text)
+  {
+    refresh_typing_config_from_config();
+    UserDictionary dictionary = UserDictionary.instance();
+    if (dictionary == null
+        || (_config != null && !_config.editor_config.allow_learning))
+      return;
+    if (dictionary.contains(text) || text.equalsIgnoreCase(_typedword.get()))
+      learn_word(dictionary, _user_dictionary_enabled,
+          is_in_main_dictionary(text), text, " ", true);
+  }
+
+  boolean is_in_main_dictionary(String word)
+  {
     final Cdict dictionary = _config == null ? null : _config.current_dictionary;
-    boolean known = dictionary != null && dictionary_knows_word(new WordLookup()
+    return dictionary != null && dictionary_knows_word(new WordLookup()
     {
       public boolean found(String candidate) { return dictionary.find(candidate).found; }
     }, word);
-    learn_word(UserDictionary.instance(), _user_dictionary_enabled, known,
-        word, delimiter);
-    _learn_undone_autocomplete = false;
   }
 
   /** Refreshes typing options when the active keyboard configuration changes. */
@@ -955,11 +976,17 @@ public final class KeyEventHandler
     public boolean found(String word);
   }
 
+  /** Record that [word] was used. [known] is whether it is in the main
+      dictionary, in which case it isn't added to the personal dictionary.
+      Returns [true] if the word was added. */
   static boolean learn_word(UserDictionary dictionary, boolean enabled,
-      boolean known, String word, String delimiter)
+      boolean known, String word, String delimiter, boolean confirmed)
   {
-    return dictionary != null && should_learn_word(enabled, known, word, delimiter)
-      && dictionary.add(word);
+    if (dictionary == null)
+      return false;
+    boolean ignored = known && !dictionary.contains(word);
+    return should_learn_word(enabled, ignored, word, delimiter)
+      && dictionary.record_use(word, confirmed);
   }
 
   static boolean should_learn_after_autocomplete_undo(boolean undone,

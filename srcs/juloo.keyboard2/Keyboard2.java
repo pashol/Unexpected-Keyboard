@@ -535,6 +535,19 @@ public class Keyboard2 extends InputMethodService
     if (_suggestions != null)
       _suggestions.set_prediction_controller(null);
     _keyboard_layout_view.reset();
+    save_user_dictionary();
+  }
+
+  /** Write the usage of the personal words without delaying the keyboard. */
+  private void save_user_dictionary()
+  {
+    final UserDictionary dictionary = UserDictionary.instance();
+    if (dictionary == null)
+      return;
+    if (_prediction_executor.isShutdown()) // Called during [onDestroy]
+      dictionary.flush();
+    else
+      _prediction_executor.execute(() -> dictionary.flush());
   }
 
   @Override
