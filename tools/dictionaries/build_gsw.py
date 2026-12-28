@@ -60,6 +60,13 @@ SWISS_MARKERS = frozenset(
     "nüt nüüt dr de dä s ä e en es wo mit vu bi by zum zur ischt".split()
     ) - FOREIGN_MARKERS
 
+# Swiss German is written without accents, other than the umlauts, and without
+# "ß". Words with other letters are from other dialects or languages.
+NON_SWISS_LETTER = re.compile(r"[^a-zäöü'\-]", re.I)
+# Documents with a higher share of such words are written in another dialect.
+MAX_NON_SWISS_SHARE = 0.02
+# Standard German and English words that have their own Swiss German form.
+EXCLUDED = frozenset("nicht ist auch wurde wurden the of and with from that".split())
 # Letters of the Latin script, apostrophes and hyphens inside of words.
 _LETTER = r"[A-Za-zÀ-ÖØ-öø-ÿŒœẞ\u0300-\u036f]"
 WORD = re.compile(rf"{_LETTER}+(?:['\-]{_LETTER}+)*")
@@ -83,8 +90,7 @@ def valid_word(w):
     # products. All caps abbreviations are kept.
     if not w.isupper() and re.search(r"[a-zà-öø-ÿ][A-ZÀ-ÖØ-Þ]", w):
         return False
-    # Combining marks that don't compose, except on the Alemannic "e" and "o".
-    return not re.search("(?<![aeiouyAEIOUY])[\u0300-\u036f]", w)
+    return True
 
 
 def words_of(sentence):
@@ -184,12 +190,20 @@ class Counts:
         self.documents = Counter()
 
     def add(self, document):
+        sentences = [words_of(s) for s in sentences_of(document)]
+        words = [w for s in sentences for w, _ in s]
+        odd = sum(bool(NON_SWISS_LETTER.search(w)) for w in words)
+        # A single such word is not enough to judge a short document, names
+        # like "René" are common.
+        if odd > 1 and odd > MAX_NON_SWISS_SHARE * len(words):
+            return
         seen = set()
-        for sentence in sentences_of(document):
-            words = words_of(sentence)
+        for words in sentences:
             if is_foreign(words):
                 continue
             for w, first in words:
+                if NON_SWISS_LETTER.search(w) or w.lower() in EXCLUDED:
+                    continue
                 self.words[w] += 1
                 if not first:
                     self.inside[w] += 1

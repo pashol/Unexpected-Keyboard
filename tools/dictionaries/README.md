@@ -37,7 +37,10 @@ ArchiMob (non-commercial, used by the next-word pack).
   articles with Alsatian spellings. Other untagged articles are kept, some of them are not written in a Swiss dialect.
 - References, literature sections, templates and tables are removed.
 - Sentences that look like Standard German, French or English are skipped.
-  Words are never removed for also being Standard German.
+  Words are not removed for also being Standard German, except for a short list
+  with a distinct Swiss German form (`nicht`, `ist`, `wurde`, ...).
+- Words with accents or `ß` are dropped, only `ä`, `ö` and `ü` are kept.
+  Documents where more than 2% of the words have them are skipped entirely.
 - Words must appear in at least two articles or sentences. URLs, numbers and
   broken tokens are dropped. Spellings are kept as written, in NFC.
 
