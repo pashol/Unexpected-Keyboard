@@ -9,9 +9,14 @@ import pathlib
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unicodedata
 from datetime import datetime, timezone
+
+if not __package__:
+    # Run as a script: make the repository root importable.
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
 
 from tools.prediction import import_google_books_ngrams
 
