@@ -67,6 +67,7 @@ public class TypingBenchmarkTest
   {
     Cdict dict = load(name);
     Suggestions s = new_suggestions(dict);
+    s.set_neighbors(neighbors_of(neighbors));
     LatinimeDictionary engine = enable_predictions(s, pack);
     List<String> words = new ArrayList<String>();
     int unknown = 0;
@@ -77,6 +78,7 @@ public class TypingBenchmarkTest
         (pack == null) ? "" : " with predictions", words.size(), unknown);
     line("%-22s %6s %7s %7s", "typed with", "cases", "space", "shown");
     Score[] scores = { new Score("no error"), new Score("neighbor key"),
+      new Score("distant key"),
       new Score("swapped letters"), new Score("missing letter"),
       new Score("doubled letter"), new Score("missing diacritics"),
       new Score("first 3 letters"), new Score("first half") };
@@ -85,13 +87,14 @@ public class TypingBenchmarkTest
       String w = word.toLowerCase(Locale.ROOT);
       scores[0].add(s, w, word);
       for (String t : neighbor_typos(w, neighbors)) add_typo(scores[1], s, dict, t, word);
-      for (String t : swaps(w)) add_typo(scores[2], s, dict, t, word);
-      for (String t : deletions(w)) add_typo(scores[3], s, dict, t, word);
-      for (String t : doublings(w)) add_typo(scores[4], s, dict, t, word);
+      for (String t : distant_typos(w, neighbors)) add_typo(scores[2], s, dict, t, word);
+      for (String t : swaps(w)) add_typo(scores[3], s, dict, t, word);
+      for (String t : deletions(w)) add_typo(scores[4], s, dict, t, word);
+      for (String t : doublings(w)) add_typo(scores[5], s, dict, t, word);
       String plain = w.replace('ä', 'a').replace('ö', 'o').replace('ü', 'u');
-      if (!plain.equals(w)) add_typo(scores[5], s, dict, plain, word);
-      if (w.length() > 4) scores[6].add(s, w.substring(0, 3), word);
-      if (w.length() > 7) scores[7].add(s, w.substring(0, (w.length() + 1) / 2), word);
+      if (!plain.equals(w)) add_typo(scores[6], s, dict, plain, word);
+      if (w.length() > 4) scores[7].add(s, w.substring(0, 3), word);
+      if (w.length() > 7) scores[8].add(s, w.substring(0, (w.length() + 1) / 2), word);
     }
     for (Score score : scores)
       score.print();
@@ -317,6 +320,36 @@ public class TypingBenchmarkTest
           for (int j = 1; j < n.length(); j++)
             r.add(w.substring(0, i) + n.charAt(j) + w.substring(i + 1));
     return r;
+  }
+
+  /** Replace each letter by a few keys that are not neighbors. */
+  static List<String> distant_typos(String w, String[] neighbors)
+  {
+    List<String> r = new ArrayList<String>();
+    for (int i = 0; i < w.length(); i++)
+      for (int n = 0; n < neighbors.length; n++)
+        if (neighbors[n].charAt(0) == w.charAt(i))
+          for (int j = 7; j <= 21; j += 7)
+          {
+            char c = neighbors[(n + j) % neighbors.length].charAt(0);
+            if (neighbors[n].indexOf(c) < 0)
+              r.add(w.substring(0, i) + c + w.substring(i + 1));
+          }
+    return r;
+  }
+
+  /** The positions of the keys, not the neighbors used to make the typos. */
+  static KeyNeighbors neighbors_of(String[] layout)
+  {
+    String[] rows = (layout == QWERTZ) ?
+      new String[] { "qwertzuiopü", "asdfghjklöä", "yxcvbnm" } :
+      new String[] { "qwertyuiop", "asdfghjkl", "zxcvbnm" };
+    float[] offsets = { 0.f, 0.25f, 0.75f };
+    KeyNeighbors n = new KeyNeighbors();
+    for (int y = 0; y < rows.length; y++)
+      for (int x = 0; x < rows[y].length(); x++)
+        n.add(rows[y].charAt(x), x + offsets[y], y);
+    return n;
   }
 
   static Set<String> swaps(String w)

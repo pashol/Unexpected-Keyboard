@@ -12,6 +12,7 @@ import juloo.cdict.Cdict;
 import juloo.keyboard2.Config;
 import juloo.keyboard2.ComposeKey;
 import juloo.keyboard2.ComposeKeyData;
+import juloo.keyboard2.KeyboardData;
 import juloo.keyboard2.Logs;
 import juloo.keyboard2.Utils;
 import juloo.keyboard2.prediction.PredictionCandidate;
@@ -32,6 +33,13 @@ public final class Suggestions
       [PredictionEngine.word_frequency], the second of [Cdict.freq]. */
   static final int COMPLETION_ADVANTAGE_RANKED = 80;
   static final int COMPLETION_ADVANTAGE = 1;
+  /** Number of corrections to consider before ranking them. */
+  static final int CORRECTIONS_TO_RANK = 20;
+  /** Added to the frequency of corrections that replace a letter by a neighbor
+      on the keyboard. On the same scales as above. Higher values hide words with
+      a missing letter and completions, see [tools/typing_benchmark.sh]. */
+  static final int NEIGHBOR_ADVANTAGE_RANKED = 15;
+  static final int NEIGHBOR_ADVANTAGE = 1;
 
   public static enum CandidateType
   {
@@ -53,6 +61,9 @@ public final class Suggestions
   private int _request_generation;
   /** Result of [predicted_followers] for [_followers_word]. */
   private String _followers_word = null;
+  private KeyboardData _keyboard = null;
+  /** Computed from [_keyboard] when needed. */
+  private KeyNeighbors _neighbors = null;
   private List<String> _followers = Collections.<String>emptyList();
   private CandidateCase _candidate_case = CandidateCase.DEFAULT;
 
@@ -92,6 +103,26 @@ public final class Suggestions
       return false;
     _candidate_case = candidateCase;
     return true;
+  }
+
+  /** The keyboard on which the words are typed, used to recognize typos. */
+  public void set_keyboard(KeyboardData keyboard)
+  {
+    if (keyboard == _keyboard)
+      return;
+    _keyboard = keyboard;
+    _neighbors = null;
+  }
+
+  /** Only for tests. */
+  void set_neighbors(KeyNeighbors n) { _neighbors = n; }
+
+  private KeyNeighbors neighbors()
+  {
+    if (_neighbors == null)
+      _neighbors = (_keyboard == null) ? new KeyNeighbors()
+        : KeyNeighbors.of_keyboard(_keyboard);
+    return _neighbors;
   }
 
   public void started()
@@ -277,8 +308,9 @@ public final class Suggestions
       List<String> completions = find_completions(dict, word, previous_word);
       // Disable corrections for small words
       List<String> corrections = (word.length() < 3 || i + 1 >= MAX_COUNT) ?
-        Collections.<String>emptyList() : find_corrections(dict, word, i == 0);
-      for (String result : merge_candidates(dict, completions, corrections,
+        Collections.<String>emptyList() :
+        find_corrections(dict, typed_word, word, i == 0);
+      for (String result : merge_candidates(dict, typed_word, completions, corrections,
             learned_followers(previous_word)))
         if (i < MAX_COUNT && !already_in(suggestions, i, result))
           suggestions[i++] = result;
@@ -319,12 +351,15 @@ public final class Suggestions
     return count;
   }
 
-  /** Words that are similar to [word], the most frequent first. */
-  List<String> find_corrections(Cdict dict, String word, boolean search_swapped)
+  /** Words that are similar to [word], the most likely first. [word] is
+      [typed_word] without diacritics. */
+  List<String> find_corrections(Cdict dict, String typed_word, String word,
+      boolean search_swapped)
   {
     List<String> results = new ArrayList<String>();
     Set<String> blocked = blocked_words();
-    for (int index : dict.distance(word, 1, MAX_COUNT + blocked_margin(blocked)))
+    for (int index : dict.distance(word, 1,
+          CORRECTIONS_TO_RANK + blocked_margin(blocked)))
     {
       String result = dict.word(index);
       if (!blocked.contains(result))
@@ -332,21 +367,33 @@ public final class Suggestions
     }
     // Swapped letters are two editions, the distance search misses them.
     String result = search_swapped ? find_swapped_word(dict, word, blocked) : null;
-    if (result != null)
-    {
-      int score = frequency(dict, result);
-      int i = 0;
-      while (i < results.size() && frequency(dict, results.get(i)) > score)
-        i++;
-      results.add(i, result);
-    }
-    return results;
+    if (result != null && !results.contains(result))
+      results.add(0, result);
+    final Map<String, Integer> scores = new LinkedHashMap<String, Integer>();
+    for (String r : results)
+      scores.put(r, correction_score(dict, typed_word, r));
+    Collections.sort(results, new Comparator<String>()
+        {
+          public int compare(String a, String b)
+          { return scores.get(b).compareTo(scores.get(a)); }
+        });
+    return results.subList(0, Math.min(MAX_COUNT + 1, results.size()));
+  }
+
+  /** The frequency of [correction], higher if it's a likely typo. */
+  int correction_score(Cdict dict, String typed_word, String correction)
+  {
+    int score = frequency(dict, correction);
+    if (score >= 0 && neighbors().is_neighbor_typo(typed_word, correction))
+      score += (_prediction_controller != null) ?
+        NEIGHBOR_ADVANTAGE_RANKED : NEIGHBOR_ADVANTAGE;
+    return score;
   }
 
   /** Completions come first unless a correction is much more frequent. Both
       lists stay in order. Completions that are [learned] are always first. */
-  List<String> merge_candidates(Cdict dict, List<String> completions,
-      List<String> corrections, List<String> learned)
+  List<String> merge_candidates(Cdict dict, String typed_word,
+      List<String> completions, List<String> corrections, List<String> learned)
   {
     int advantage = (_prediction_controller != null) ?
       COMPLETION_ADVANTAGE_RANKED : COMPLETION_ADVANTAGE;
@@ -356,7 +403,7 @@ public final class Suggestions
     {
       int score = frequency(dict, completion) + advantage;
       while (next < corrections.size() && !learned.contains(completion)
-          && frequency(dict, corrections.get(next)) > score)
+          && correction_score(dict, typed_word, corrections.get(next)) > score)
         results.add(corrections.get(next++));
       results.add(completion);
     }

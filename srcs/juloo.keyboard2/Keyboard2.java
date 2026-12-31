@@ -90,6 +90,7 @@ public class Keyboard2 extends InputMethodService
   void set_layout(KeyboardData l)
   {
     _keyboard_layout_view.setKeyboard(l);
+    _suggestions.set_keyboard(l);
     _keyeventhandler.layout_changed(l);
   }
 

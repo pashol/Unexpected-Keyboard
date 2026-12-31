@@ -556,13 +556,13 @@ public class SuggestionsTest
         new PredictionEngineController(true, engine, engine));
     // "Sucht" is more frequent than the completions but not enough.
     assertEquals(Arrays.asList("nicht", "nüchtern", "nüchterne", "Sucht"),
-        suggestions.merge_candidates(null, Arrays.asList("nüchtern", "nüchterne"),
+        suggestions.merge_candidates(null, "nucht", Arrays.asList("nüchtern", "nüchterne"),
           Arrays.asList("nicht", "Sucht"), Collections.<String>emptyList()));
     // The user often types "nüchtern" in this context.
     assertEquals(Arrays.asList("nüchtern", "nicht", "nüchterne", "Sucht"),
-        suggestions.merge_candidates(null, Arrays.asList("nüchtern", "nüchterne"),
+        suggestions.merge_candidates(null, "nucht", Arrays.asList("nüchtern", "nüchterne"),
           Arrays.asList("nicht", "Sucht"), Arrays.asList("nüchtern")));
-    assertEquals(Arrays.asList("nicht"), suggestions.merge_candidates(null,
+    assertEquals(Arrays.asList("nicht"), suggestions.merge_candidates(null, "nucht",
           Collections.<String>emptyList(), Arrays.asList("nicht"),
           Collections.<String>emptyList()));
   }
