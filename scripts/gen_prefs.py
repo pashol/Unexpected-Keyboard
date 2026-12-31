@@ -108,6 +108,14 @@ def preferences():
         ("hide", "pref_physical_keyboard_behavior_hide"),
         ("show", "pref_physical_keyboard_behavior_show"),
       ], title="pref_physical_keyboard_behavior"),
+      Bool("typing_statistics", False, title="pref_typing_statistics_title",
+           summary="@string/pref_typing_statistics_summary"),
+      Custom("Preference", {"android:key": "typing_statistics_show"},
+             title="pref_typing_statistics_show"),
+      Custom("Preference", {"android:key": "typing_statistics_export"},
+             title="pref_typing_statistics_export"),
+      Custom("Preference", {"android:key": "typing_statistics_delete"},
+             title="pref_typing_statistics_delete"),
     ]),
 
     Category("pref_category_behavior", [

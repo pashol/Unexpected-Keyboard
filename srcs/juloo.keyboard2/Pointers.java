@@ -214,6 +214,7 @@ public final class Pointers implements Handler.Callback
     {
       clearLatched();
       removePtr(ptr);
+      _handler.onKeyTouched(ptr.key, ptr.downX, ptr.downY, ptr.gesture != null);
       _handler.onPointerUp(ptr_value, ptr.event_modifiers);
     }
   }
@@ -857,6 +858,11 @@ public final class Pointers implements Handler.Callback
 
   public interface IPointerEventHandler
   {
+    /** A press on [key] at [x], [y] ends. Called just before the
+        corresponding [onPointerUp]. */
+    public void onKeyTouched(KeyboardData.Key key, float x, float y,
+        boolean is_gesture);
+
     /** Key can be modified or removed by returning [null]. */
     public KeyValue modifyKey(KeyValue k, Modifiers mods);
 

@@ -33,6 +33,12 @@ public class EditorConfigTest
   }
 
   @Test
+  public void statistics_are_not_allowed_by_default()
+  {
+    assertFalse(new EditorConfig().allow_statistics);
+  }
+
+  @Test
   public void learning_is_denied_in_private_editors()
   {
     int text = android.text.InputType.TYPE_CLASS_TEXT;

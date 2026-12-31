@@ -2,6 +2,7 @@ package juloo.keyboard2;
 
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Insets;
 import android.graphics.Paint;
@@ -19,6 +20,7 @@ import android.view.WindowManager;
 import android.view.WindowMetrics;
 import java.util.Arrays;
 import java.util.List;
+import juloo.keyboard2.stats.TypingStats;
 
 public class Keyboard2View extends View
   implements View.OnTouchListener, Pointers.IPointerEventHandler
@@ -167,6 +169,54 @@ public class Keyboard2View extends View
     _config.handler.key_down(k, isSwipe);
     invalidate();
     vibrate();
+  }
+
+  public void onKeyTouched(KeyboardData.Key key, float x, float y,
+      boolean is_gesture)
+  {
+    if (!_config.typing_statistics || _tc == null)
+      return;
+    boolean landscape = getResources().getConfiguration().orientation
+      == Configuration.ORIENTATION_LANDSCAPE;
+    TypingStats.Touch touch = touch_of(_keyboard, key, x, y, _marginLeft,
+        _config.marginTop, _keyWidth, _tc.row_height,
+        _keyboard.name + "/" + (landscape ? "landscape" : "portrait"),
+        is_gesture);
+    if (touch != null)
+      _config.handler.key_touched(touch);
+  }
+
+  /** Describe a press on [key] relatively to its position. Returns [null] if
+      the key is not recorded. */
+  static TypingStats.Touch touch_of(KeyboardData keyboard,
+      KeyboardData.Key key, float tx, float ty, float margin_left,
+      float margin_top, float key_width, float row_height, String layout,
+      boolean is_gesture)
+  {
+    String label = KeyEventHandler.statistics_label(key.keys[0]);
+    if (label == null)
+      return null;
+    float cy = 0.f;
+    for (KeyboardData.Row row : keyboard.rows)
+    {
+      float cx = 0.f;
+      for (KeyboardData.Key k : row.keys)
+      {
+        cx += k.shift;
+        if (k == key)
+        {
+          float center_x = cx + k.width / 2;
+          float center_y = cy + row.shift + row.height / 2;
+          return new TypingStats.Touch(layout, label,
+              (tx - margin_left) / key_width - center_x,
+              (ty - margin_top) / row_height - center_y,
+              center_x, center_y, k.width, row.height, is_gesture);
+        }
+        cx += k.width;
+      }
+      cy += row.shift + row.height;
+    }
+    return null;
   }
 
   public void onPointerUp(KeyValue k, Pointers.Modifiers mods)

@@ -8,6 +8,7 @@ import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import org.junit.Test;
+import juloo.keyboard2.stats.TypingStats;
 import juloo.keyboard2.suggestions.Suggestions;
 import juloo.keyboard2.suggestions.UserDictionary;
 import juloo.keyboard2.suggestions.WordSequences;
@@ -836,6 +837,87 @@ public class KeyEventHandlerTest
     }
 
     String text() { return text.toString(); }
+  }
+
+  @Test
+  public void typing_statistics_record_a_corrected_character() throws Exception
+  {
+    TypingStats stats = typing_stats();
+    FakeInputConnection connection = new FakeInputConnection();
+    KeyEventHandler handler = statistics_handler(connection, true, true);
+
+    press(handler, "n");
+    press(handler, "backspace");
+    press(handler, "m");
+
+    assertEquals("m", connection.text());
+    assertEquals(2, stats.total(TypingStats.CHARACTERS));
+    assertEquals(1, stats.total(TypingStats.BACKSPACES));
+    assertEquals(1, stats.substitution("l", "n", "m").n);
+    assertEquals(1, stats.deleted_count("l", "n"));
+    assertEquals(1, stats.key("l", "backspace").n);
+    TypingStats.set_instance(null);
+  }
+
+  @Test
+  public void typing_statistics_need_the_option_and_a_safe_editor() throws Exception
+  {
+    TypingStats stats = typing_stats();
+    for (boolean[] flags : new boolean[][] { { false, true }, { true, false } })
+    {
+      KeyEventHandler handler = statistics_handler(new FakeInputConnection(),
+          flags[0], flags[1]);
+      press(handler, "a");
+      press(handler, "backspace");
+    }
+
+    assertEquals(0, stats.total(TypingStats.CHARACTERS));
+    assertEquals(0, stats.total(TypingStats.BACKSPACES));
+    assertNull(stats.key("l", "a"));
+    TypingStats.set_instance(null);
+  }
+
+  @Test
+  public void text_that_was_not_typed_breaks_the_correction() throws Exception
+  {
+    TypingStats stats = typing_stats();
+    KeyEventHandler handler =
+      statistics_handler(new FakeInputConnection(), true, true);
+
+    press(handler, "n");
+    handler.paste_from_clipboard_pane("secret");
+    press(handler, "backspace");
+    press(handler, "m");
+
+    assertNull(stats.substitution("l", "n", "m"));
+    assertFalse(stats.to_json().contains("secret"));
+    TypingStats.set_instance(null);
+  }
+
+  TypingStats typing_stats() throws Exception
+  {
+    File directory = java.nio.file.Files.createTempDirectory("stats").toFile();
+    TypingStats stats = new TypingStats(new File(directory, "s.json"));
+    TypingStats.set_instance(stats);
+    return stats;
+  }
+
+  KeyEventHandler statistics_handler(FakeInputConnection connection,
+      boolean enabled, boolean allowed) throws Exception
+  {
+    Config config = config_with_initial_text("", "");
+    config.typing_statistics = enabled;
+    config.editor_config.allow_statistics = allowed;
+    return started_handler(connection, config);
+  }
+
+  void press(KeyEventHandler handler, String key)
+  {
+    KeyValue value = KeyValue.getKeyByName(key);
+    handler.key_touched(new TypingStats.Touch("l",
+          KeyEventHandler.statistics_label(value), 0.f, 0.f, 0.f, 0.f, 1.f,
+          1.f, false));
+    handler.key_up(value, Pointers.Modifiers.EMPTY);
   }
 
   WordSequencesFixture sequences_fixture(String text) throws Exception

@@ -10,7 +10,9 @@ import android.view.inputmethod.ExtractedTextRequest;
 import android.view.inputmethod.InputConnection;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import juloo.cdict.Cdict;
+import juloo.keyboard2.stats.TypingStats;
 import juloo.keyboard2.suggestions.Suggestions;
 import juloo.keyboard2.suggestions.UserDictionary;
 import juloo.keyboard2.suggestions.WordSequences;
@@ -55,6 +57,11 @@ public final class KeyEventHandler
   String _sequence_previous = null;
   String _sequence_word = null;
 
+  /** Where the next released key was pressed. */
+  private TypingStats.Touch _next_touch = null;
+  /** Press that is being handled, [null] for repeated keys and macros. */
+  private TypingStats.Touch _touch = null;
+
   public KeyEventHandler(Config conf, IReceiver recv, Suggestions sg)
   {
     _config = conf;
@@ -88,6 +95,8 @@ public final class KeyEventHandler
     _last_action = null;
     _auto_space_inserted = false;
     _learn_undone_autocomplete = false;
+    _next_touch = null;
+    forget_statistics_context();
   }
 
   /** Redirect what is typed to [capture] until this is called again with
@@ -143,7 +152,10 @@ public final class KeyEventHandler
   public void selection_updated(int oldSelStart, int newSelStart, int newSelEnd)
   {
     if (newSelStart != _typedword._cursor || newSelStart != newSelEnd)
+    {
       _auto_space_inserted = false;
+      forget_statistics_context();
+    }
     // Messaging apps clear the text after sending the message.
     if (oldSelStart > 0 && newSelStart == 0 && newSelEnd == 0)
       learn_last_sequence();
@@ -183,17 +195,27 @@ public final class KeyEventHandler
     }
   }
 
+  @Override
+  public void key_touched(TypingStats.Touch touch)
+  {
+    _next_touch = touch;
+  }
+
   /** A key has been released. */
   @Override
   public void key_up(KeyValue key, Pointers.Modifiers mods)
   {
+    TypingStats.Touch touch = _next_touch;
+    _next_touch = null;
     if (key == null)
       return;
     if (_capture != null && capture_key(key))
       return;
+    _touch = touch;
     _next_last_action = LastAction.OTHER;
     Pointers.Modifiers old_mods = _mods;
     update_meta_state(mods);
+    record_key(key);
     switch (key.getKind())
     {
       case Char: send_text(String.valueOf(key.getChar())); break;
@@ -218,6 +240,138 @@ public final class KeyEventHandler
     }
     update_meta_state(old_mods);
     _last_action = _next_last_action;
+    _touch = null;
+  }
+
+  /** Label under which a key or the character it enters is counted. [null] if
+      it is not counted. Digits might be sensitive and are never counted. */
+  static String statistics_label(KeyValue key)
+  {
+    if (key == null)
+      return null;
+    switch (key.getKind())
+    {
+      case Char: return statistics_label(String.valueOf(key.getChar()));
+      case String: return statistics_label(key.getString());
+      case Editing:
+        switch (key.getEditing())
+        {
+          case SPACE_BAR: return "space";
+          case BACKSPACE: return "backspace";
+          default: return null;
+        }
+      case Keyevent:
+        return (key.getKeyevent() == KeyEvent.KEYCODE_DEL) ? "backspace" : null;
+      default: return null;
+    }
+  }
+
+  static String statistics_label(String text)
+  {
+    if (text.length() == 0
+        || text.codePointCount(0, text.length()) != 1)
+      return null;
+    int c = text.codePointAt(0);
+    if (Character.isDigit(c))
+      return null;
+    if (c == ' ')
+      return "space";
+    return text.toLowerCase(Locale.ROOT);
+  }
+
+  /** The statistics, if they can be collected right now. */
+  private TypingStats statistics()
+  {
+    if (_config == null || !_config.typing_statistics
+        || !_config.editor_config.allow_statistics
+        || _capture != null || _evaluating_macro)
+      return null;
+    return TypingStats.instance();
+  }
+
+  private void forget_statistics_context()
+  {
+    TypingStats stats = TypingStats.instance();
+    if (stats != null)
+      stats.forget_context();
+  }
+
+  private void count_statistics(String name)
+  {
+    TypingStats stats = statistics();
+    if (stats != null)
+      stats.count(name);
+  }
+
+  /** Record the press and the effects on the text that are not recorded where
+      the text is sent. */
+  private void record_key(KeyValue key)
+  {
+    TypingStats stats = statistics();
+    if (stats == null)
+      return;
+    if (_touch != null)
+      stats.tap(_touch);
+    switch (key.getKind())
+    {
+      case Char:
+      case String:
+      case Modifier:
+      case Compose_pending:
+      case Macro:
+        break; // Text is recorded by [send_text]
+      case Editing:
+        switch (key.getEditing())
+        {
+          case SPACE_BAR:
+          case BACKSPACE:
+            break; // Recorded by their handlers
+          case DELETE_WORD:
+            stats.count(TypingStats.DELETED_WORDS);
+            stats.forget_context();
+            break;
+          default: stats.forget_context(); break;
+        }
+        break;
+      case Keyevent:
+        if (key.getKeyevent() == KeyEvent.KEYCODE_DEL)
+          record_backspace();
+        else
+          stats.forget_context();
+        break;
+      default: stats.forget_context(); break;
+    }
+  }
+
+  private void record_backspace()
+  {
+    TypingStats stats = statistics();
+    if (stats == null)
+      return;
+    final int system_mods =
+      KeyEvent.META_CTRL_ON | KeyEvent.META_ALT_ON | KeyEvent.META_META_ON;
+    // Removing a selection or a whole word
+    if (_typedword.is_selection_not_empty() || (_meta_state & system_mods) != 0)
+      stats.forget_context();
+    else
+      stats.backspace();
+  }
+
+  /** Record a character entered by pressing a key. */
+  private void record_text(String text, boolean auto_space_added)
+  {
+    TypingStats stats = statistics();
+    if (stats == null)
+      return;
+    String label = statistics_label(text);
+    if (_touch == null || label == null)
+    {
+      stats.forget_context();
+      return;
+    }
+    stats.typed(label, _touch);
+    if (auto_space_added)
+      stats.auto_space();
   }
 
   @Override
@@ -251,6 +405,8 @@ public final class KeyEventHandler
     learn_entered_suggestion(text);
     learn_sequence(text);
     replace_suggestion(add_space ? text + " " : text, false);
+    count_statistics(TypingStats.SUGGESTIONS_PICKED);
+    forget_statistics_context();
     last_replaced_word = null;
     last_replacement = null;
     _last_action = LastAction.OTHER;
@@ -298,6 +454,7 @@ public final class KeyEventHandler
     if (conn == null)
       return;
     learn_sequence(text);
+    count_statistics(TypingStats.SUGGESTIONS_PICKED);
     conn.beginBatchEdit();
     try
     {
@@ -482,7 +639,12 @@ public final class KeyEventHandler
     {
       CharSequence before = conn.getTextBeforeCursor(1, 0);
       if (before != null && before.length() == 1 && before.charAt(0) == ' ')
+      {
         replace_surrounding_text(1, 0, "");
+        TypingStats stats = statistics();
+        if (stats != null)
+          stats.remove_auto_space();
+      }
       _auto_space_inserted = false;
     }
     if (auto_space && !is_number_separator(conn.getTextBeforeCursor(1, 0), text))
@@ -496,6 +658,7 @@ public final class KeyEventHandler
       _typedword.typed(output);
       conn.commitText(output, 1);
       _auto_space_inserted = !has_next_space;
+      record_text(text, !has_next_space);
       return;
     }
     learn_typed_word(text);
@@ -503,6 +666,7 @@ public final class KeyEventHandler
     _typedword.typed(text);
     conn.commitText(text, 1);
     _auto_space_inserted = false;
+    record_text(text, false);
   }
 
   void replace_surrounding_text(int remove_before, int remove_after,
@@ -827,6 +991,8 @@ public final class KeyEventHandler
       learn_sequence(_suggestions.suggestions[0]);
       replace_suggestion(_suggestions.suggestions[0] + " ", true);
       _auto_space_inserted = true;
+      count_statistics(TypingStats.AUTOCORRECTIONS);
+      forget_statistics_context();
     }
     else
       send_text(" ");
@@ -864,9 +1030,12 @@ public final class KeyEventHandler
       replace_surrounding_text(last_replacement.length(), 0, last_replaced_word);
       last_replaced_word = null;
       _learn_undone_autocomplete = true;
+      count_statistics(TypingStats.AUTOCORRECTIONS_UNDONE);
+      forget_statistics_context();
     }
     else
     {
+      record_backspace();
       send_key_down_up(KeyEvent.KEYCODE_DEL);
     }
   }

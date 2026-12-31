@@ -60,6 +60,7 @@ public class PointersTest
 
   static class Handler implements Pointers.IPointerEventHandler
   {
+    public void onKeyTouched(KeyboardData.Key key, float x, float y, boolean is_gesture) {}
     public KeyValue modifyKey(KeyValue key, Pointers.Modifiers modifiers) { return key; }
     public void onPointerDown(KeyValue key, boolean is_swipe) {}
     public void onPointerUp(KeyValue key, Pointers.Modifiers modifiers) {}

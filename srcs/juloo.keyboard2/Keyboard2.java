@@ -40,6 +40,7 @@ import juloo.cdict.Cdict;
 import juloo.keyboard2.dict.Dictionaries;
 import juloo.keyboard2.dict.DictionariesActivity;
 import juloo.keyboard2.dict.DictionarySwitcher;
+import juloo.keyboard2.stats.TypingStats;
 import juloo.keyboard2.suggestions.CandidatesView;
 import juloo.keyboard2.suggestions.InlineAutofillView;
 import juloo.keyboard2.suggestions.BlockedWords;
@@ -335,6 +336,7 @@ public class Keyboard2 extends InputMethodService
     set_layout(_config.current_layout());
     rebuild_prediction_controller(info);
     refresh_word_sequences(); // Might have failed before the device was unlocked
+    load_typing_statistics();
     _keyeventhandler.started();
     setInputView(_keyboard_container_view);
     Logs.debug_startup_input_view(info, _config);
@@ -550,7 +552,10 @@ public class Keyboard2 extends InputMethodService
   {
     final UserDictionary dictionary = UserDictionary.instance();
     final WordSequences sequences = WordSequences.instance();
+    final TypingStats statistics = TypingStats.instance();
     Runnable save = () -> {
+      if (statistics != null)
+        statistics.flush();
       if (dictionary != null)
         dictionary.flush();
       // The sequences might have been deleted in the meantime.
@@ -561,6 +566,12 @@ public class Keyboard2 extends InputMethodService
       save.run();
     else
       _prediction_executor.execute(save);
+  }
+
+  private void load_typing_statistics()
+  {
+    if (_config.typing_statistics && TypingStats.instance() == null)
+      _prediction_executor.execute(() -> TypingStats.load(this));
   }
 
   /** Load the word sequences or delete them if the option is turned off. */
@@ -585,6 +596,8 @@ public class Keyboard2 extends InputMethodService
       rebuild_prediction_controller(getCurrentInputEditorInfo());
     if (_key.equals("learn_word_sequences"))
       refresh_word_sequences();
+    if (_key.equals("typing_statistics"))
+      load_typing_statistics();
     set_layout(_config.current_layout());
   }
 

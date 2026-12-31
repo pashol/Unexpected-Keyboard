@@ -14,6 +14,7 @@ import juloo.keyboard2.dict.Dictionaries;
 import juloo.keyboard2.prefs.CustomExtraKeysPreference;
 import juloo.keyboard2.prefs.ExtraKeysPreference;
 import juloo.keyboard2.prefs.LayoutsPreference;
+import juloo.keyboard2.stats.TypingStats;
 import juloo.keyboard2.suggestions.Suggestions;
 
 public final class Config extends ConfigPrefs
@@ -366,6 +367,8 @@ public final class Config extends ConfigPrefs
   public static interface IKeyEventHandler
   {
     public void key_down(KeyValue value, boolean is_swipe);
+    /** Where the key that is about to be released by [key_up] was pressed. */
+    public void key_touched(TypingStats.Touch touch);
     public void key_up(KeyValue value, Pointers.Modifiers mods);
     public void mods_changed(Pointers.Modifiers mods, Pointers.ShiftState shift_state);
     public void suggestion_entered(String text);

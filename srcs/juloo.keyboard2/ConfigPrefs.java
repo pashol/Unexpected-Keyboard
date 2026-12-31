@@ -25,6 +25,7 @@ public class ConfigPrefs
   public int longpress_interval;
   public boolean lock_double_tap;
   public Physical_keyboard_behavior physical_keyboard_behavior;
+  public boolean typing_statistics;
   public boolean autocapitalisation;
   public Change_method_key_replacement change_method_key_replacement;
   public boolean vibrate_custom;
@@ -77,6 +78,7 @@ public class ConfigPrefs
     longpress_interval = prefs.getInt("longpress_interval", 65);
     lock_double_tap = prefs.getBoolean("lock_double_tap", false);
     physical_keyboard_behavior = Physical_keyboard_behavior.of_string(prefs.getString("physical_keyboard_behavior", "hide"), Physical_keyboard_behavior.Hide);
+    typing_statistics = prefs.getBoolean("typing_statistics", false);
     autocapitalisation = prefs.getBoolean("autocapitalisation", true);
     change_method_key_replacement = Change_method_key_replacement.of_string(prefs.getString("change_method_key_replacement", "prev"), Change_method_key_replacement.Prev);
     vibrate_custom = prefs.getBoolean("vibrate_custom", false);

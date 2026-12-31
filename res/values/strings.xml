@@ -40,6 +40,15 @@
     <string name="pref_next_word_predictions_summary">Suggest the next word and use the previous word to improve suggestions, offline on your device</string>
     <string name="pref_learn_word_sequences_title">Learn from what you type</string>
     <string name="pref_learn_word_sequences_summary">Remember which words you use together. This never leaves your device and is not backed up. Turn off to delete what was learned.</string>
+    <string name="pref_typing_statistics_title">Typing statistics</string>
+    <string name="pref_typing_statistics_summary">Record where you tap and what you correct. No text is stored and nothing leaves your device.</string>
+    <string name="pref_typing_statistics_show">Show typing statistics</string>
+    <string name="pref_typing_statistics_export">Export typing statistics</string>
+    <string name="pref_typing_statistics_delete">Delete typing statistics</string>
+    <string name="typing_statistics_summary">Characters typed: %1$d\nDeleted with backspace: %2$d (%3$.1f%%)\nWords deleted: %4$d\nSuggestions picked: %5$d\nAutocorrections: %6$d, undone: %7$d</string>
+    <string name="typing_statistics_substitutions">Most frequent corrections</string>
+    <string name="typing_statistics_export_success">Typing statistics exported</string>
+    <string name="typing_statistics_failed">Typing statistics are not available</string>
     <string name="pref_user_dictionary_enabled_title">Personal dictionary</string>
     <string name="pref_user_dictionary_enabled_summary">Show words from your personal dictionary in suggestions</string>
     <string name="pref_user_dictionary_export">Export personal dictionary</string>

@@ -11,9 +11,13 @@ import android.preference.Preference;
 import android.preference.PreferenceActivity;
 import android.preference.PreferenceManager;
 import android.widget.Toast;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import juloo.keyboard2.stats.TypingStats;
 import juloo.keyboard2.suggestions.BlockedWordsActivity;
 import juloo.keyboard2.suggestions.UserDictionary;
 
@@ -21,6 +25,7 @@ public class SettingsActivity extends PreferenceActivity
 {
   private static final int EXPORT_USER_DICTIONARY = 1;
   private static final int IMPORT_USER_DICTIONARY = 2;
+  private static final int EXPORT_TYPING_STATISTICS = 3;
   private final ExecutorService _dictionary_executor = Executors.newSingleThreadExecutor();
 
   @Override
@@ -47,6 +52,7 @@ public class SettingsActivity extends PreferenceActivity
             return true;
           }
         });
+    setup_typing_statistics();
 
     boolean foldableDevice = FoldStateTracker.isFoldableDevice(this);
     findPreference("margin_bottom_portrait_unfolded").setEnabled(foldableDevice);
@@ -81,6 +87,117 @@ public class SettingsActivity extends PreferenceActivity
         });
   }
 
+  private void setup_typing_statistics()
+  {
+    findPreference("typing_statistics_show").setOnPreferenceClickListener(
+        new Preference.OnPreferenceClickListener()
+        {
+          @Override public boolean onPreferenceClick(Preference preference)
+          {
+            run_in_background(_dictionary_executor,
+                () -> show_typing_statistics(TypingStats.load(SettingsActivity.this)));
+            return true;
+          }
+        });
+    findPreference("typing_statistics_export").setOnPreferenceClickListener(
+        new Preference.OnPreferenceClickListener()
+        {
+          @Override public boolean onPreferenceClick(Preference preference)
+          {
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.setType("application/json");
+            intent.putExtra(Intent.EXTRA_TITLE, "typing_statistics.json");
+            startActivityForResult(intent, EXPORT_TYPING_STATISTICS);
+            return true;
+          }
+        });
+    findPreference("typing_statistics_delete").setOnPreferenceClickListener(
+        new Preference.OnPreferenceClickListener()
+        {
+          @Override public boolean onPreferenceClick(Preference preference)
+          {
+            new AlertDialog.Builder(SettingsActivity.this)
+              .setTitle(R.string.pref_typing_statistics_delete)
+              .setNegativeButton(android.R.string.cancel, null)
+              .setPositiveButton(android.R.string.ok, (dialog, which) ->
+                  run_in_background(_dictionary_executor, () -> {
+                    TypingStats stats = TypingStats.load(SettingsActivity.this);
+                    if (stats == null)
+                      show_toast(R.string.typing_statistics_failed);
+                    else
+                      stats.clear();
+                  }))
+              .show();
+            return true;
+          }
+        });
+  }
+
+  private void show_typing_statistics(TypingStats stats)
+  {
+    if (stats == null)
+    {
+      show_toast(R.string.typing_statistics_failed);
+      return;
+    }
+    int characters = stats.total(TypingStats.CHARACTERS);
+    int backspaces = stats.total(TypingStats.BACKSPACES);
+    StringBuilder message = new StringBuilder(getString(
+          R.string.typing_statistics_summary, characters, backspaces,
+          100. * backspaces / Math.max(characters, 1),
+          stats.total(TypingStats.DELETED_WORDS),
+          stats.total(TypingStats.SUGGESTIONS_PICKED),
+          stats.total(TypingStats.AUTOCORRECTIONS),
+          stats.total(TypingStats.AUTOCORRECTIONS_UNDONE)));
+    List<String> substitutions = stats.top_substitutions(10);
+    if (!substitutions.isEmpty())
+    {
+      message.append("\n\n")
+        .append(getString(R.string.typing_statistics_substitutions));
+      for (String s : substitutions)
+        message.append('\n').append(s);
+    }
+    runOnUiThread(() ->
+      {
+        if (can_update_ui())
+          new AlertDialog.Builder(this)
+            .setTitle(R.string.pref_typing_statistics_title)
+            .setMessage(message)
+            .setPositiveButton(android.R.string.ok, null)
+            .show();
+      });
+  }
+
+  private void export_typing_statistics(Uri uri)
+  {
+    run_in_background(_dictionary_executor, () -> {
+      TypingStats stats = TypingStats.load(this);
+      int message = R.string.typing_statistics_failed;
+      if (stats != null)
+      {
+        try (OutputStream stream = getContentResolver().openOutputStream(uri, "wt"))
+        {
+          if (stream != null)
+          {
+            TypingStats.write(stream, stats.to_json());
+            message = R.string.typing_statistics_export_success;
+          }
+        }
+        catch (IOException | SecurityException e) {}
+      }
+      show_toast(message);
+    });
+  }
+
+  private void show_toast(int message)
+  {
+    runOnUiThread(() ->
+      {
+        if (can_update_ui())
+          Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+      });
+  }
+
   @Override
   protected void onActivityResult(int request_code, int result_code, Intent data)
   {
@@ -90,6 +207,8 @@ public class SettingsActivity extends PreferenceActivity
     Uri uri = data.getData();
     if (request_code == EXPORT_USER_DICTIONARY)
       export_user_dictionary(uri);
+    else if (request_code == EXPORT_TYPING_STATISTICS)
+      export_typing_statistics(uri);
     else if (request_code == IMPORT_USER_DICTIONARY)
     {
       new AlertDialog.Builder(this)

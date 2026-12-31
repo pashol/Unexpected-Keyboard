@@ -43,6 +43,8 @@ public final class EditorConfig
   public boolean no_auto_space_after_punct;
   /** Whether typed words can be added to the personal dictionary. */
   public boolean allow_learning = false;
+  /** Whether typing statistics can be collected. */
+  public boolean allow_statistics = false;
 
   public EditorConfig() {}
 
@@ -110,6 +112,8 @@ public final class EditorConfig
         info.inputType);
     allow_learning = should_show_candidates_view
       && allow_learning_for_editor(info.inputType, info.imeOptions);
+    allow_statistics =
+      allow_learning_for_editor(info.inputType, info.imeOptions);
   }
 
   /** Never learn from passwords, addresses and incognito editors. */
