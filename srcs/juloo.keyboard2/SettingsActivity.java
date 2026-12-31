@@ -14,6 +14,7 @@ import android.widget.Toast;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import juloo.keyboard2.suggestions.BlockedWordsActivity;
 import juloo.keyboard2.suggestions.UserDictionary;
 
 public class SettingsActivity extends PreferenceActivity
@@ -37,6 +38,15 @@ public class SettingsActivity extends PreferenceActivity
     catch (Exception _e) { fallbackEncrypted(); return; }
     addPreferencesFromResource(R.xml.settings);
     UserDictionary.init(this);
+    findPreference("blocked_words").setOnPreferenceClickListener(
+        new Preference.OnPreferenceClickListener()
+        {
+          @Override public boolean onPreferenceClick(Preference preference)
+          {
+            startActivity(new Intent(SettingsActivity.this, BlockedWordsActivity.class));
+            return true;
+          }
+        });
 
     boolean foldableDevice = FoldStateTracker.isFoldableDevice(this);
     findPreference("margin_bottom_portrait_unfolded").setEnabled(foldableDevice);

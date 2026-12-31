@@ -23,6 +23,7 @@
     <CheckBoxPreference android:key="user_dictionary_enabled" android:defaultValue="false" android:title="@string/pref_user_dictionary_enabled_title" android:summary="@string/pref_user_dictionary_enabled_summary" />
     <Preference android:key="user_dictionary_export" android:title="@string/pref_user_dictionary_export" />
     <Preference android:key="user_dictionary_import" android:title="@string/pref_user_dictionary_import" />
+    <Preference android:key="blocked_words" android:summary="@string/pref_blocked_words_summary" android:title="@string/pref_blocked_words" />
     <CheckBoxPreference android:key="space_bar_auto_complete" android:defaultValue="false" android:title="@string/pref_space_bar_auto_complete_title" android:summary="@string/pref_space_bar_auto_complete_summary" />
     <CheckBoxPreference android:key="suggestions_add_space" android:defaultValue="true" android:title="@string/pref_suggestions_add_space_title" android:summary="@string/pref_suggestions_add_space_summary" />
     <CheckBoxPreference android:key="auto_space_after_punct" android:defaultValue="true" android:title="@string/pref_auto_space_after_punct_title" android:summary="@string/pref_auto_space_after_punct_summary" />

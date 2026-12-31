@@ -321,6 +321,15 @@ public final class KeyEventHandler
   }
 
   @Override
+  public String candidate_blocked(String text, Suggestions.CandidateType type)
+  {
+    String blocked = _suggestions.block_candidate(text, type);
+    if (blocked != null)
+      refresh_suggestions();
+    return blocked;
+  }
+
+  @Override
   public void paste_from_clipboard_pane(String content)
   {
     send_text(content);
@@ -908,7 +917,9 @@ public final class KeyEventHandler
     String word = _typedword.get();
     // The user insisted on this word if autocomplete was undone.
     learn_word(UserDictionary.instance(), _user_dictionary_enabled,
-        is_in_main_dictionary(word), word, delimiter, _learn_undone_autocomplete);
+        _learn_undone_autocomplete ? is_suggested_as_typed(word)
+          : is_in_main_dictionary(word),
+        word, delimiter, _learn_undone_autocomplete);
     _learn_undone_autocomplete = false;
   }
 
@@ -958,6 +969,18 @@ public final class KeyEventHandler
     if (dictionary.contains(text) || text.equalsIgnoreCase(_typedword.get()))
       learn_word(dictionary, _user_dictionary_enabled,
           is_in_main_dictionary(text), text, " ", true);
+  }
+
+  /** Whether the main dictionary has [word] with the same case. Otherwise, it
+      must be learned when the user insists on it, even if the dictionary knows
+      it with an other case. Capitalized words are not considered, they might
+      start a sentence. */
+  boolean is_suggested_as_typed(String word)
+  {
+    Cdict dictionary = _config == null ? null : _config.current_dictionary;
+    if (word.length() == 0 || Character.isUpperCase(word.codePointAt(0)))
+      return is_in_main_dictionary(word);
+    return dictionary != null && _suggestions.knows_exactly(dictionary, word);
   }
 
   boolean is_in_main_dictionary(String word)

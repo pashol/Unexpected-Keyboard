@@ -42,6 +42,7 @@ import juloo.keyboard2.dict.DictionariesActivity;
 import juloo.keyboard2.dict.DictionarySwitcher;
 import juloo.keyboard2.suggestions.CandidatesView;
 import juloo.keyboard2.suggestions.InlineAutofillView;
+import juloo.keyboard2.suggestions.BlockedWords;
 import juloo.keyboard2.suggestions.Suggestions;
 import juloo.keyboard2.suggestions.UserDictionary;
 import juloo.keyboard2.suggestions.WordSequences;
@@ -120,6 +121,7 @@ public class Keyboard2 extends InputMethodService
         _foldStateTracker.isUnfolded(), _dictionaries);
     _config = Config.globalConfig();
     UserDictionary.init(this);
+    BlockedWords.init(this);
     Receiver recvr = this.new Receiver();
     _suggestions = new Suggestions(recvr, _config);
     _keyeventhandler = new KeyEventHandler(_config, recvr, _suggestions);
@@ -303,6 +305,7 @@ public class Keyboard2 extends InputMethodService
     int prev_theme = _config.theme;
     _config.refresh(getResources(), _foldStateTracker.isUnfolded(), _dictionaries);
     refresh_current_dictionary();
+    BlockedWords.init(this);
     UserDictionary.init(this); // Might have failed before the device was unlocked
     // Refreshing the theme config requires re-creating the views
     if (prev_theme != _config.theme)

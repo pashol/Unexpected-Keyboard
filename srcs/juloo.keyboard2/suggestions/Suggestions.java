@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import juloo.cdict.Cdict;
 import juloo.keyboard2.Config;
 import juloo.keyboard2.ComposeKey;
@@ -188,17 +189,23 @@ public final class Suggestions
       List<PredictionCandidate> predictions)
   {
     WordSequences sequences = word_sequences();
+    Set<String> blocked = blocked_words();
+    List<PredictionCandidate> allowed = new ArrayList<PredictionCandidate>();
+    for (PredictionCandidate c : predictions)
+      if (!blocked.contains(c.text()))
+        allowed.add(c);
+    predictions = allowed;
     if (sequences == null || previous_word == null)
       return predictions;
     List<PredictionCandidate> results = new ArrayList<PredictionCandidate>();
     List<String> texts = new ArrayList<String>();
-    for (String w : sequences.followers(previous_word, true))
+    for (String w : learned_followers(previous_word))
       texts.add(w);
     for (PredictionCandidate c : predictions)
       if (!contains_ignore_case(texts, c.text()))
         texts.add(c.text());
     for (String w : sequences.followers(previous_word, false))
-      if (!contains_ignore_case(texts, w))
+      if (!blocked.contains(w) && !contains_ignore_case(texts, w))
         texts.add(w);
     for (String text : texts)
       results.add(new PredictionCandidate(text, 0));
@@ -245,27 +252,27 @@ public final class Suggestions
     {
       // [word] has no diacritics. Prefer the word as it was typed to not
       // replace "schön" by "schon".
-      exact_main_dictionary_result = find_typed_word(dict, typed_word);
+      exact_main_dictionary_result =
+        find_typed_word(dict, typed_word, blocked_words());
       if (exact_main_dictionary_result != null)
         suggestions[i++] = exact_main_dictionary_result;
       Cdict.Result r_exact = dict.find(word);
-      if (r_exact.found)
+      // Only one, "macht" is also an alias to "Macht" and "Mächt".
+      String alias = first_not_in(words_at(dict, r_exact, blocked_words()),
+          suggestions, i);
+      if (alias != null)
       {
-        String result = dict.word(r_exact.index);
         if (exact_main_dictionary_result == null)
-          exact_main_dictionary_result = result;
-        if (!already_in(suggestions, i, result))
-          suggestions[i++] = result;
+          exact_main_dictionary_result = alias;
+        suggestions[i++] = alias;
       }
       if (should_lookup_alternate_case(r_exact.prefix_ptr))
       {
         Cdict.Result r_alt = dict.find(alternate_first_character(word));
-        if (r_alt.found && i < MAX_COUNT)
-        {
-          String result = dict.word(r_alt.index);
-          if (!already_in(suggestions, i, result))
-            suggestions[i++] = result;
-        }
+        String result = first_not_in(words_at(dict, r_alt, blocked_words()),
+            suggestions, i);
+        if (result != null && i < MAX_COUNT)
+          suggestions[i++] = result;
       }
       List<String> completions = find_completions(dict, word, previous_word);
       // Disable corrections for small words
@@ -286,6 +293,14 @@ public final class Suggestions
       prepend_personal_candidates(suggestions, personal_suggestions,
           UserDictionary.instance().find_prefix(typed_word, 2));
       typed_word_is_personal = UserDictionary.instance().contains(typed_word);
+      // The user insisted on a word that has a different case in the dictionary.
+      if (exact_main_dictionary_result != null
+          && exact_main_dictionary_result.equalsIgnoreCase(typed_word)
+          && UserDictionary.instance().contains_exactly(typed_word))
+      {
+        exact_main_dictionary_result = typed_word;
+        set_personal_case(suggestions, personal_suggestions, typed_word);
+      }
     }
     if (exact_main_dictionary_result != null
         && (!typed_word_is_personal
@@ -308,13 +323,17 @@ public final class Suggestions
   List<String> find_corrections(Cdict dict, String word, boolean search_swapped)
   {
     List<String> results = new ArrayList<String>();
-    for (int index : dict.distance(word, 1, MAX_COUNT))
-      results.add(dict.word(index));
-    // Swapped letters are two editions, the distance search misses them.
-    int swapped = search_swapped ? find_swapped_word(dict, word) : -1;
-    if (swapped >= 0)
+    Set<String> blocked = blocked_words();
+    for (int index : dict.distance(word, 1, MAX_COUNT + blocked_margin(blocked)))
     {
-      String result = dict.word(swapped);
+      String result = dict.word(index);
+      if (!blocked.contains(result))
+        results.add(result);
+    }
+    // Swapped letters are two editions, the distance search misses them.
+    String result = search_swapped ? find_swapped_word(dict, word, blocked) : null;
+    if (result != null)
+    {
       int score = frequency(dict, result);
       int i = 0;
       while (i < results.size() && frequency(dict, results.get(i)) > score)
@@ -350,8 +369,18 @@ public final class Suggestions
   {
     if (_prediction_controller != null)
       return _prediction_controller.word_frequency(word);
+    return dictionary_frequency(dict, word);
+  }
+
+  /** Returns [-1] if [word] is not in the dictionary. */
+  static int dictionary_frequency(Cdict dict, String word)
+  {
     Cdict.Result r = dict.find(word);
-    return r.found ? dict.freq(r.index) : -1;
+    if (r.found)
+      for (int i = r.index; i < r.index + r.range; i++)
+        if (dict.word(i).equals(word))
+          return dict.freq(i);
+    return -1;
   }
 
   /** Words starting with [word], the most likely first. [word] has no
@@ -360,13 +389,15 @@ public final class Suggestions
   {
     boolean ranked = _prediction_controller != null;
     final Map<String, Integer> scores = new LinkedHashMap<String, Integer>();
+    Set<String> blocked = blocked_words();
     // Nouns and names are capitalized in the dictionary.
     for (String prefix : new String[] { word, alternate_first_character(word) })
       for (int index : dict.suffixes(dict.find(prefix),
-            ranked ? COMPLETIONS_TO_RANK : MAX_COUNT))
+            (ranked ? COMPLETIONS_TO_RANK : MAX_COUNT) + blocked_margin(blocked)))
       {
         String result = dict.word(index);
-        if (!scores.containsKey(result) && !result.equalsIgnoreCase(word))
+        if (!scores.containsKey(result) && !result.equalsIgnoreCase(word)
+            && !blocked.contains(result))
           // The predictions distinguish more frequencies than [dict.freq].
           scores.put(result, ranked ? _prediction_controller.word_frequency(result)
               : dict.freq(index));
@@ -402,8 +433,11 @@ public final class Suggestions
   private List<String> learned_followers(String previous_word)
   {
     WordSequences sequences = word_sequences();
-    return (sequences == null || previous_word == null) ?
-      Collections.<String>emptyList() : sequences.followers(previous_word, true);
+    if (sequences == null || previous_word == null)
+      return Collections.<String>emptyList();
+    List<String> results = sequences.followers(previous_word, true);
+    results.removeAll(blocked_words());
+    return results;
   }
 
   private List<String> followers_of(String previous_word)
@@ -417,6 +451,7 @@ public final class Suggestions
       for (String w : sequences.followers(previous_word, false))
         if (!contains_ignore_case(results, w))
           results.add(w);
+    results.removeAll(blocked_words());
     return results;
   }
 
@@ -442,39 +477,144 @@ public final class Suggestions
       Returns [null] if not found. */
   static String find_typed_word(Cdict dict, String typed_word)
   {
+    return find_typed_word(dict, typed_word, Collections.<String>emptySet());
+  }
+
+  static String find_typed_word(Cdict dict, String typed_word, Set<String> blocked)
+  {
     String[] variants = { typed_word, alternate_first_character(typed_word),
       typed_word.toLowerCase(Locale.getDefault()) };
     for (String variant : variants)
     {
-      Cdict.Result r = dict.find(variant);
-      if (r.found)
-      {
-        // The result might be an alias to a word with different diacritics.
-        String result = dict.word(r.index);
-        if (result.equalsIgnoreCase(typed_word))
-          return result;
-      }
+      String result = typed_match(
+          words_at(dict, dict.find(variant), blocked), typed_word);
+      if (result != null)
+        return result;
     }
     return null;
   }
 
-  /** Find the most frequent word that differs from [word] by two adjacent
-      letters being swapped. Returns its index or [-1] if there is none. */
-  static int find_swapped_word(Cdict dict, String word)
+  /** Choose the word that was typed among [words], the most frequent first. The
+      words might have a different case or different diacritics, "das" also finds
+      "Das" and "zu" also finds "zü". Returns [null] if there is none. */
+  static String typed_match(List<String> words, String typed_word)
   {
-    int best = -1;
+    if (words.contains(typed_word))
+      return typed_word;
+    for (String w : words)
+      if (w.equalsIgnoreCase(typed_word))
+        return w;
+    return null;
+  }
+
+  /** The words found by [Cdict.find], the most frequent first. There are several
+      when the query is an alias. */
+  static List<String> words_at(final Cdict dict, Cdict.Result r, Set<String> blocked)
+  {
+    List<Integer> indexes = new ArrayList<Integer>();
+    if (r.found)
+      for (int i = r.index; i < r.index + r.range; i++)
+        indexes.add(i);
+    Collections.sort(indexes, new Comparator<Integer>()
+        {
+          public int compare(Integer a, Integer b)
+          { return Integer.compare(dict.freq(b), dict.freq(a)); }
+        });
+    List<String> words = new ArrayList<String>();
+    for (int i : indexes)
+    {
+      String w = dict.word(i);
+      if (!blocked.contains(w))
+        words.add(w);
+    }
+    return words;
+  }
+
+  /** Find the most frequent word that differs from [word] by two adjacent
+      letters being swapped. Returns [null] if there is none. */
+  static String find_swapped_word(Cdict dict, String word, Set<String> blocked)
+  {
+    String best = null;
     int best_freq = -1;
     for (String swapped : swap_adjacent_letters(word))
       for (String variant : new String[] { swapped, alternate_first_character(swapped) })
       {
-        Cdict.Result r = dict.find(variant);
-        if (r.found && dict.freq(r.index) > best_freq)
+        List<String> words = words_at(dict, dict.find(variant), blocked);
+        if (words.isEmpty())
+          continue;
+        int freq = dictionary_frequency(dict, words.get(0));
+        if (freq > best_freq)
         {
-          best = r.index;
-          best_freq = dict.freq(best);
+          best = words.get(0);
+          best_freq = freq;
         }
       }
     return best;
+  }
+
+  /** The words of the current dictionary that the user blocked. */
+  private Set<String> blocked_words()
+  {
+    BlockedWords b = BlockedWords.instance();
+    return (b == null || _config == null) ? Collections.<String>emptySet() :
+      b.of(_config.current_dictionary_name);
+  }
+
+  /** Whether [word] is in the dictionary with the same case and not blocked. */
+  public boolean knows_exactly(Cdict dict, String word)
+  {
+    return dictionary_frequency(dict, word) >= 0 && !blocked_words().contains(word);
+  }
+
+  /** Number of additional words to query to make up for the blocked ones. */
+  private static int blocked_margin(Set<String> blocked)
+  {
+    return Math.min(blocked.size(), COMPLETIONS_TO_RANK);
+  }
+
+  /** Don't suggest a word anymore. [candidate] is the text of a suggestion, which
+      might have been capitalized. Returns the blocked word or [null] if it is
+      not in the current dictionary. */
+  public String block_candidate(String candidate, CandidateType type)
+  {
+    BlockedWords b = BlockedWords.instance();
+    if (b == null || _config == null || _config.current_dictionary_name == null
+        || candidate.length() == 0)
+      return null;
+    Cdict dict = _config.current_dictionary;
+    String word = null;
+    if (dict != null)
+      for (String variant : new String[] { candidate,
+        alternate_first_character(candidate), candidate.toLowerCase(Locale.getDefault()) })
+        if (word == null && !blocked_words().contains(variant)
+            && dictionary_frequency(dict, variant) >= 0)
+          word = variant;
+    // The next-word predictions know other words.
+    if (word == null && type == CandidateType.NEXT_WORD)
+      word = candidate;
+    return (word != null && b.set_blocked(_config.current_dictionary_name, word, true))
+      ? word : null;
+  }
+
+  /** The first of [words] that is not in [candidates] or [null]. */
+  private static String first_not_in(List<String> words, String[] candidates, int count)
+  {
+    for (String w : words)
+      if (!already_in(candidates, count, w))
+        return w;
+    return null;
+  }
+
+  /** Show [word] with the case that the user chose. */
+  static void set_personal_case(String[] candidates, boolean[] personal, String word)
+  {
+    for (int i = 0; i < candidates.length; i++)
+      if (candidates[i] != null && candidates[i].equalsIgnoreCase(word)
+          && !candidates[i].equals(word))
+      {
+        candidates[i] = word;
+        personal[i] = true;
+      }
   }
 
   /** The first letter is made lowercase, as it might be swapped. */

@@ -104,6 +104,17 @@ public final class UserDictionary
     }
   }
 
+  /** Like [contains] but the case must be the same. */
+  public boolean contains_exactly(String word)
+  {
+    synchronized (_words_lock)
+    {
+      int index = index_of(_words, word);
+      return index >= 0 && !_words.get(index).pending
+        && _words.get(index).word.equals(word);
+    }
+  }
+
   /** Add a word without waiting for it to be typed again. */
   public boolean add(String word)
   {

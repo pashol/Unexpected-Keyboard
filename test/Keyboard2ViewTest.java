@@ -39,5 +39,6 @@ public class Keyboard2ViewTest
     public void suggestion_entered(String text) {}
     public void candidate_entered(String text, Suggestions.CandidateType type) {}
     public void personal_candidate_removed(String text) {}
+    public String candidate_blocked(String text, Suggestions.CandidateType type) { return null; }
   }
 }

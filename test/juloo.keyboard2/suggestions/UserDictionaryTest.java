@@ -27,6 +27,18 @@ public class UserDictionaryTest
   }
 
   @Test
+  public void contains_exactly_compares_the_case() throws Exception
+  {
+    UserDictionary d = new UserDictionary(new File(
+          java.nio.file.Files.createTempDirectory("dictionary").toFile(), "user_words.txt"));
+    d.record_use("das", false); // Pending
+    assertFalse(d.contains_exactly("das"));
+    d.record_use("das", false);
+    assertTrue(d.contains_exactly("das"));
+    assertFalse(d.contains_exactly("Das"));
+  }
+
+  @Test
   public void persists_entered_casing_and_matches_case_insensitively() throws Exception
   {
     UserDictionary dictionary = dictionary();

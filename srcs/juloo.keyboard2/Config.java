@@ -371,6 +371,9 @@ public final class Config extends ConfigPrefs
     public void suggestion_entered(String text);
     public void candidate_entered(String text, Suggestions.CandidateType type);
     public void personal_candidate_removed(String text);
+    /** The user doesn't want to see this suggestion anymore. Returns the word
+        that was blocked or [null]. */
+    public String candidate_blocked(String text, Suggestions.CandidateType type);
   }
 
   /** Config migrations. */

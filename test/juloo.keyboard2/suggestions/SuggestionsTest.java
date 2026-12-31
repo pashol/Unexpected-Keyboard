@@ -398,13 +398,57 @@ public class SuggestionsTest
     assertEquals(0, suggestions.count);
   }
 
+  @Test
+  public void typed_word_wins_over_words_with_an_other_case_or_diacritics()
+  {
+    // Every word found when looking for "das", "zu" and "schon"
+    assertEquals("das", Suggestions.typed_match(Arrays.asList("Das", "das"), "das"));
+    assertEquals("Das", Suggestions.typed_match(Arrays.asList("das", "Das"), "Das"));
+    assertEquals("zu", Suggestions.typed_match(Arrays.asList("zü", "zu"), "zu"));
+    assertEquals("schon",
+        Suggestions.typed_match(Arrays.asList("Schön", "schön", "schon"), "schon"));
+    // The most frequent if the typed word is not in the dictionary
+    assertEquals("Haus", Suggestions.typed_match(Arrays.asList("Haus", "HAUS"), "haus"));
+    assertNull(Suggestions.typed_match(Arrays.asList("für"), "fur"));
+    assertNull(Suggestions.typed_match(Collections.<String>emptyList(), "das"));
+  }
+
+  @Test
+  public void personal_case_replaces_the_case_of_the_dictionary()
+  {
+    String[] candidates = { "Das", "Dass", null };
+    boolean[] personal = new boolean[Suggestions.MAX_COUNT];
+    Suggestions.set_personal_case(candidates, personal, "das");
+    assertArrayEquals(new String[] { "das", "Dass", null }, candidates);
+    assertArrayEquals(new boolean[] { true, false, false }, personal);
+  }
+
+  static juloo.keyboard2.Config empty_config() throws Exception
+  {
+    java.lang.reflect.Field f =
+      Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe");
+    f.setAccessible(true);
+    Object unsafe = f.get(null);
+    return (juloo.keyboard2.Config)unsafe.getClass()
+      .getMethod("allocateInstance", Class.class)
+      .invoke(unsafe, juloo.keyboard2.Config.class);
+  }
+
+  static PredictionEngine engine(String... words) { return new RecordingEngine(words); }
+
   private static Suggestions enabled_suggestions(PredictionEngine experimental)
+  {
+    return enabled_suggestions(experimental, null);
+  }
+
+  static Suggestions enabled_suggestions(PredictionEngine experimental,
+      juloo.keyboard2.Config config)
   {
     PredictionEngine empty = new RecordingEngine();
     Suggestions suggestions = new Suggestions(new Suggestions.Callback()
     {
       public void set_suggestions(Suggestions value) {}
-    }, null, new PredictionEngineController(true, experimental, empty));
+    }, config, new PredictionEngineController(true, experimental, empty));
     suggestions._enabled = true;
     return suggestions;
   }

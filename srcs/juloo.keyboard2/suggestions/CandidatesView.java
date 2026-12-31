@@ -12,6 +12,7 @@ import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -202,6 +203,26 @@ public class CandidatesView extends LinearLayout
           private String _long_press_candidate;
           private boolean _long_press_personal;
           private Suggestions.CandidateType _long_press_type;
+          private final Runnable _block = new Runnable()
+          {
+            @Override
+            public void run()
+            {
+              Config config = Config.globalConfig();
+              if (config == null || _long_press_candidate == null
+                  || !_long_press_candidate.equals(_items[item_index])
+                  || _personal_items[item_index]
+                  || _types[item_index] != _long_press_type)
+                return;
+              String blocked = config.handler.candidate_blocked(
+                  _long_press_candidate, _long_press_type);
+              if (blocked == null)
+                return;
+              _removed = true;
+              Toast.makeText(getContext(), getResources().getString(
+                    R.string.word_blocked, blocked), Toast.LENGTH_LONG).show();
+            }
+          };
           private final Runnable _remove = new Runnable()
           {
             @Override
@@ -239,12 +260,18 @@ public class CandidatesView extends LinearLayout
                       config.user_dictionary_enabled, item_index,
                       _long_press_personal, _long_press_type) && _long_press_candidate != null)
                   view.postDelayed(_remove, 600);
+                else if (!_long_press_personal && item_index < Suggestions.MAX_COUNT)
+                  view.postDelayed(_block, 600);
                 break;
               case MotionEvent.ACTION_UP:
                 view.removeCallbacks(_remove);
+                view.removeCallbacks(_block);
+                if (_removed)
+                  view.setPressed(false);
                 return _removed;
               case MotionEvent.ACTION_CANCEL:
                 view.removeCallbacks(_remove);
+                view.removeCallbacks(_block);
                 break;
             }
             return false;

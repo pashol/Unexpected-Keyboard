@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:fitsSystemWindows="true">
+  <TextView android:id="@+id/blocked_words_help" style="@style/paragraph" android:text="@string/blocked_words_help"/>
+  <!-- The checked items are not restored by position, the list might change. -->
+  <ListView android:id="@+id/blocked_words_list" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:choiceMode="multipleChoice" android:fastScrollEnabled="true" android:saveEnabled="false"/>
+  <TextView android:id="@+id/blocked_words_empty" style="@style/paragraph" android:text="@string/blocked_words_empty"/>
+</LinearLayout>
