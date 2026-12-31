@@ -51,6 +51,46 @@ class TextTest(unittest.TestCase):
         self.assertNotIn("einisch", ranked) # Seen in a single document
         self.assertEqual(len(counts.ranked(max_words=2)), 2)
 
+    def test_german_words_decide_the_case(self):
+        german = {"das", "macht", "Macht", "rächt"}
+        counts = b.Counts()
+        for _ in range(3):
+            counts.add("Lueg das. Und das. S Buech Das Huus.")
+            counts.add("Er macht. D Macht.")
+            counts.add("Im Rächt und im Rächt, er rächt. Im Norde.")
+        ranked = dict(counts.ranked(german=german))
+        self.assertEqual(ranked["das"], 9) # Includes the count of "Das"
+        self.assertNotIn("Das", ranked)
+        # Nouns in German or mostly nouns in Swiss German
+        for w in ["macht", "Macht", "rächt", "Rächt", "Norde"]:
+            self.assertIn(w, ranked)
+        self.assertIn("Das", dict(counts.ranked()))
+
+    def test_reviews_words_of_skipped_sentences(self):
+        counts = b.Counts()
+        for _ in range(4):
+            counts.add("Das ist nicht vielleicht. Er wurde vielleicht eines.")
+            counts.add("Das isch guet und das isch nöd schlächt gsi, gäll.")
+        for _ in range(100):
+            counts.add("Das isch s Huus und das isch de Garte gsi.")
+        counts.add("Das isch vielleicht guet.")
+        counts.add("Das isch vielleicht nüt.")
+        german = {"das", "vielleicht", "nicht", "eines"}
+        ranked = counts.ranked(german=german)
+        self.assertEqual(
+            [w for w, _, _ in b.suspicious_words(counts, ranked, german)],
+            ["vielleicht"])
+
+    def test_excluded_words(self):
+        excluded = b.read_excluded()
+        self.assertIn("nicht", excluded)
+        self.assertEqual({w for w in excluded if w != w.lower()}, set())
+        for w in ["das", "für", "über", "sich", "wird", "bitte", "warum"]:
+            self.assertNotIn(w, excluded)
+        counts = b.Counts({"nicht"})
+        counts.add("Das isch Nicht so.")
+        self.assertNotIn("Nicht", counts.words)
+
     def test_weights_are_in_range(self):
         w = b.weights([("a", 1000000), ("b", 2), ("c", 1)])
         self.assertEqual(w[0], ("a", 250))

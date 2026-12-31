@@ -29,6 +29,12 @@ SOURCES = {
         "https://downloads.tatoeba.org/exports/per_language/gsw/"
         "gsw_sentences.tsv.bz2",
         "25141222df88f6c7e31c6d20e4e923aab10281d1e1ae75e344a3d0114153143b"),
+    # Standard German word list, only used to compare. It adds no words.
+    "german": (
+        "https://codeberg.org/Helium314/aosp-dictionaries/raw/commit/"
+        "69afafc3887d189515fa0be8b4585b91df80b92d/wordlists_experimental/"
+        "main_de.combined",
+        "873f0c90e104c574609d8da6a938e4a7c951d53e20cddc1b66301d4d37752b6d"),
 }
 
 MAX_WORDS = 100000
@@ -46,12 +52,12 @@ DIALECT_TEMPLATE = re.compile(r"\{\{\s*(?:Dialekt|Dialäkt)\s*\|([^}]*)\}\}", re
 
 # Words that don't occur in Swiss German texts. Used to skip foreign sentences,
 # never to remove words from the dictionary.
-FOREIGN_MARKERS = frozenset(
-    # Standard German
+STANDARD_GERMAN_MARKERS = frozenset(
     "nicht wurde wurden ist auch sich wird einen einem eines zwischen "
-    "seine seiner ihre ihrer diese dieser über für"
+    "seine seiner ihre ihrer diese dieser über für".split())
+FOREIGN_MARKERS = STANDARD_GERMAN_MARKERS | frozenset(
     # French
-    " le les des est dans une pour avec sur"
+    "le les des est dans une pour avec sur"
     # English
     " the of and is was with from that".split())
 SWISS_MARKERS = frozenset(
@@ -65,8 +71,8 @@ SWISS_MARKERS = frozenset(
 NON_SWISS_LETTER = re.compile(r"[^a-zäöü'\-]", re.I)
 # Documents with a higher share of such words are written in another dialect.
 MAX_NON_SWISS_SHARE = 0.02
-# Standard German and English words that have their own Swiss German form.
-EXCLUDED = frozenset("nicht ist auch wurde wurden the of and with from that".split())
+# Words that have their own Swiss German form, one per line.
+EXCLUDED_FILE = Path(__file__).with_name("excluded_words.txt")
 # Letters of the Latin script, apostrophes and hyphens inside of words.
 _LETTER = r"[A-Za-zÀ-ÖØ-öø-ÿŒœẞ\u0300-\u036f]"
 WORD = re.compile(rf"{_LETTER}+(?:['\-]{_LETTER}+)*")
@@ -74,6 +80,11 @@ WORD = re.compile(rf"{_LETTER}+(?:['\-]{_LETTER}+)*")
 CHUNK = re.compile(r"[^\s.,;:!?\"()\[\]{}<>«»‹›„“”‚‘…–—/|=*+]+")
 URL = re.compile(r"(?:https?://|www\.)\S+|\S+@\S+|\b[\w\-]+\.(?:ch|com|org|net|de)\b\S*")
 ROMAN = re.compile(r"(?=[IVXLCDM]{2,}$)[IVXLCDM]+$")
+
+
+def read_excluded(path=EXCLUDED_FILE):
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return frozenset(w for w in (l.split("#")[0].strip() for l in lines) if w)
 
 
 def normalize(text):
@@ -168,6 +179,14 @@ def read_tatoeba(path):
             yield line.rstrip("\n").split("\t")[2]
 
 
+def read_german(path):
+    """The words of a Standard German word list, in Swiss orthography."""
+    with open(path, encoding="utf-8") as inp:
+        return frozenset(
+            m[1].replace("ß", "ss")
+            for m in (re.match(r" word=([^,]+),", line) for line in inp) if m)
+
+
 def read_swisscrawl(path):
     with open(path, encoding="utf-8", newline="") as inp:
         for row in csv.DictReader(inp):
@@ -184,8 +203,10 @@ def read_lines(path):
 
 
 class Counts:
-    def __init__(self):
+    def __init__(self, excluded=frozenset()):
+        self.excluded = excluded
         self.words = Counter() # Every occurrence
+        self.standard_german = Counter() # Lowercase, in the skipped sentences
         self.inside = Counter() # Not at the start of a sentence
         self.documents = Counter()
 
@@ -200,9 +221,12 @@ class Counts:
         seen = set()
         for words in sentences:
             if is_foreign(words):
+                lower = [w.lower() for w, _ in words]
+                if any(w in STANDARD_GERMAN_MARKERS for w in lower):
+                    self.standard_german.update(lower)
                 continue
             for w, first in words:
-                if NON_SWISS_LETTER.search(w) or w.lower() in EXCLUDED:
+                if NON_SWISS_LETTER.search(w) or w.lower() in self.excluded:
                     continue
                 self.words[w] += 1
                 if not first:
@@ -210,9 +234,10 @@ class Counts:
                 seen.add(w.lower())
         self.documents.update(seen)
 
-    def ranked(self, max_words=MAX_WORDS, min_count=2):
+    def ranked(self, max_words=MAX_WORDS, min_count=2, german=frozenset()):
         """[(word, count)], the most frequent first. The case of a word is
-        decided by its occurrences inside of sentences."""
+        decided by its occurrences inside of sentences and by [german], the
+        words of Standard German."""
         forms = {}
         for w in self.words:
             forms.setdefault(w.lower(), []).append(w)
@@ -229,10 +254,36 @@ class Counts:
             # "Morge" (noun) and "morge" (adverb) are both kept.
             all_inside = sum(inside.values())
             kept = {v: n for v, n in inside.items() if n >= 0.15 * all_inside}
+            # Titles and quotes also contain capitalized words: "Das", "Neue".
+            title = lower.capitalize()
+            if (title != lower and title in kept
+                    and kept.get(lower, 0) >= kept[title]
+                    and lower in german and title not in german):
+                del kept[title]
             for v, n in kept.items():
                 result.append((v, max(1, round(total * n / sum(kept.values())))))
         result.sort(key=lambda e: (-e[1], e[0]))
         return result[:max_words]
+
+
+def suspicious_words(counts, ranked, german, min_ratio=12):
+    """Lowercase words that are known in Standard German and are mostly used in
+    Standard German sentences: [(word, count, ratio)], the most frequent first.
+    Being in both languages is not enough, a quarter of the words are."""
+    swiss = Counter()
+    for w, n in counts.words.items():
+        swiss[w.lower()] += n
+    # Like the average word: seen as often in both, relative to their size.
+    scale = max(1, sum(swiss.values())) / max(1, sum(counts.standard_german.values()))
+    result = []
+    for w, n in ranked:
+        seen = counts.standard_german[w]
+        ratio = scale * seen / max(1, swiss[w])
+        # The markers are frequent in the skipped sentences by definition.
+        if (w in german and seen >= 3 and ratio >= min_ratio
+                and w not in STANDARD_GERMAN_MARKERS):
+            result.append((w, n, round(ratio)))
+    return result
 
 
 def weights(ranked):
@@ -280,10 +331,14 @@ def main(argv=None):
                         help="A Leipzig '*-sentences.txt' file")
     parser.add_argument("--swisscrawl", type=Path,
                         help="SwissCrawl CSV. The result is for personal use only")
+    parser.add_argument("--review", type=Path,
+                        help="Write the words that might have to be added to "
+                        "excluded_words.txt to this file")
     args = parser.parse_args(argv)
     args.cache.mkdir(parents=True, exist_ok=True)
 
-    counts = Counts()
+    german = read_german(fetch("german", args.cache))
+    counts = Counts(read_excluded())
     for document in read_alswiki(fetch("alswiki", args.cache)):
         counts.add(document)
     for sentence in read_tatoeba(fetch("tatoeba", args.cache)):
@@ -294,7 +349,13 @@ def main(argv=None):
     if args.swisscrawl:
         for sentence in read_swisscrawl(args.swisscrawl):
             counts.add(sentence)
-    entries = weights(counts.ranked())
+    ranked = counts.ranked(german=german)
+    if args.review:
+        args.review.write_text("".join(
+            f"{w}\t{n}\t{ratio}\n"
+            for w, n, ratio in suspicious_words(counts, ranked, german)),
+            encoding="utf-8")
+    entries = weights(ranked)
     print(f"{len(entries)} words")
 
     version = subprocess.run(
