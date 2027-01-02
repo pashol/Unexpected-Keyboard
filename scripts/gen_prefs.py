@@ -244,6 +244,17 @@ def preferences():
                title="pref_typing_statistics_delete"),
       ], key="screen_typing_statistics"),
     ]),
+
+    Page("about", [
+      Custom("Preference", {"android:key": "about_version"},
+             title="pref_about_version"),
+      Custom("Preference", {"android:key": "about_source",
+                            "android:summary": "@string/about_source_url"},
+             title="pref_about_source"),
+      Custom("Preference", {"android:key": "about_licenses",
+                            "android:summary": "@string/pref_about_licenses_summary"},
+             title="pref_about_licenses"),
+    ]),
   ]
 
 def bool_value(v): return "true" if v else "false"

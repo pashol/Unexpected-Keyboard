@@ -136,6 +136,13 @@
     <string name="pref_category_borders">Ränder</string>
     <string name="pref_category_other">Weitere</string>
     <string name="pref_category_other_summary">Zwischenablage, physische Tastatur, Tippstatistik</string>
+    <string name="pref_category_about">Über</string>
+    <string name="pref_category_about_summary">Version, Quellcode, Lizenzen</string>
+    <string name="pref_about_version">Version</string>
+    <string name="pref_about_version_updated">%1$s (%2$d), installiert am %3$s</string>
+    <string name="pref_about_source">Quellcode</string>
+    <string name="pref_about_licenses">Lizenzen</string>
+    <string name="pref_about_licenses_summary">Unexpected Keyboard von Jules Aguillon und Mitwirkenden, GPL-3.0</string>
     <string name="pref_next_word_predictions_title">Nächstes Wort vorschlagen</string>
     <string name="pref_next_word_predictions_summary">Das nächste Wort vorschlagen und Vorschläge anhand des vorherigen Worts verbessern, offline auf dem Gerät</string>
     <string name="pref_learn_word_sequences_title">Aus dem Getippten lernen</string>

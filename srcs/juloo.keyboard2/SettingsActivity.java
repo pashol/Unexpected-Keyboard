@@ -1,8 +1,11 @@
 package juloo.keyboard2;
 
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
@@ -11,8 +14,12 @@ import android.preference.Preference;
 import android.preference.PreferenceActivity;
 import android.preference.PreferenceManager;
 import android.widget.Toast;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.text.DateFormat;
+import java.util.Date;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -64,6 +71,7 @@ public class SettingsActivity extends PreferenceActivity
           }
         });
     setup_typing_statistics();
+    setup_about();
 
     boolean foldableDevice = FoldStateTracker.isFoldableDevice(this);
     findPreference("margin_bottom_portrait_unfolded").setEnabled(foldableDevice);
@@ -96,6 +104,66 @@ public class SettingsActivity extends PreferenceActivity
             return true;
           }
         });
+  }
+
+  private void setup_about()
+  {
+    try
+    {
+      PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+      findPreference("about_version").setSummary(getString(
+            R.string.pref_about_version_updated, info.versionName,
+            info.versionCode, DateFormat.getDateTimeInstance(DateFormat.MEDIUM,
+              DateFormat.SHORT).format(new Date(info.lastUpdateTime))));
+    }
+    catch (PackageManager.NameNotFoundException _e) {}
+    findPreference("about_source").setOnPreferenceClickListener(
+        new Preference.OnPreferenceClickListener()
+        {
+          @Override public boolean onPreferenceClick(Preference preference)
+          {
+            try
+            {
+              startActivity(new Intent(Intent.ACTION_VIEW,
+                    Uri.parse(getString(R.string.about_source_url))));
+            }
+            catch (ActivityNotFoundException _e) {} // No browser
+            return true;
+          }
+        });
+    findPreference("about_licenses").setOnPreferenceClickListener(
+        new Preference.OnPreferenceClickListener()
+        {
+          @Override public boolean onPreferenceClick(Preference preference)
+          {
+            new AlertDialog.Builder(SettingsActivity.this)
+              .setTitle(R.string.pref_about_licenses)
+              .setMessage(getString(R.string.pref_about_licenses_summary)
+                  + "\n\nNoto Emoji\n\n" + read_asset("noto_emoji_3d_LICENSE.txt")
+                  + "\n\nAOSP LatinIME\n\n" + read_asset("latinime/NOTICE"))
+              .setPositiveButton(android.R.string.ok, null)
+              .show();
+            return true;
+          }
+        });
+  }
+
+  private String read_asset(String name)
+  {
+    try (InputStream in = getAssets().open(name))
+    {
+      ByteArrayOutputStream out = new ByteArrayOutputStream();
+      byte[] buffer = new byte[4096];
+      int n;
+      while ((n = in.read(buffer)) > 0)
+        out.write(buffer, 0, n);
+      return out.toString("UTF-8");
+    }
+    catch (IOException e)
+    {
+      Logs.exn("Failed to read " + name, e);
+      return "";
+    }
   }
 
   private void setup_typing_statistics()

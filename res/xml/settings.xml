@@ -95,4 +95,9 @@
       <Preference android:key="typing_statistics_delete" android:title="@string/pref_typing_statistics_delete" />
     </PreferenceScreen>
   </PreferenceScreen>
+  <PreferenceScreen android:key="screen_about" android:title="@string/pref_category_about" android:summary="@string/pref_category_about_summary">
+    <Preference android:key="about_version" android:title="@string/pref_about_version" />
+    <Preference android:key="about_source" android:summary="@string/about_source_url" android:title="@string/pref_about_source" />
+    <Preference android:key="about_licenses" android:summary="@string/pref_about_licenses_summary" android:title="@string/pref_about_licenses" />
+  </PreferenceScreen>
 </PreferenceScreen>
