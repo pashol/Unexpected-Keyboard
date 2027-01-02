@@ -66,6 +66,10 @@ public final class Suggestions
   private KeyNeighbors _neighbors = null;
   private List<String> _followers = Collections.<String>emptyList();
   private CandidateCase _candidate_case = CandidateCase.DEFAULT;
+  /** The languages being typed or [null] if there is only one. The dictionary of
+      the most likely one is [_config.current_dictionary]. */
+  private TypingLanguages _languages = null;
+  private boolean _can_replace_typed_word = true;
 
   /** Current suggestions. The best suggestion is at index [0]. */
   public String[] suggestions = new String[MAX_COUNT];
@@ -104,6 +108,24 @@ public final class Suggestions
     _candidate_case = candidateCase;
     return true;
   }
+
+  /** Also suggest words in other languages. [null] to only use the current
+      dictionary. */
+  public void set_languages(TypingLanguages languages)
+  {
+    _languages = languages;
+  }
+
+  /** Update the language being typed from the words before the cursor. Returns
+      whether it changed, in which case the current dictionary must be changed. */
+  public boolean set_language_context(List<String> words)
+  {
+    return _languages != null && _languages.set_context(words);
+  }
+
+  /** Whether the best suggestion can be entered without being chosen by the
+      user. Not when it might be in the wrong language. */
+  public boolean can_replace_typed_word() { return _can_replace_typed_word; }
 
   /** The keyboard on which the words are typed, used to recognize typos. */
   public void set_keyboard(KeyboardData keyboard)
@@ -190,6 +212,7 @@ public final class Suggestions
       types[i] = CandidateType.COMPLETION;
     }
     emoji_suggestion = null;
+    _can_replace_typed_word = true;
   }
 
   /** Replaces the word slots with append-only next-word candidates. */
@@ -284,12 +307,12 @@ public final class Suggestions
       // [word] has no diacritics. Prefer the word as it was typed to not
       // replace "schön" by "schon".
       exact_main_dictionary_result =
-        find_typed_word(dict, typed_word, blocked_words());
+        find_typed_word(dict, typed_word, blocked_words(dict));
       if (exact_main_dictionary_result != null)
         suggestions[i++] = exact_main_dictionary_result;
       Cdict.Result r_exact = dict.find(word);
       // Only one, "macht" is also an alias to "Macht" and "Mächt".
-      String alias = first_not_in(words_at(dict, r_exact, blocked_words()),
+      String alias = first_not_in(words_at(dict, r_exact, blocked_words(dict)),
           suggestions, i);
       if (alias != null)
       {
@@ -300,7 +323,7 @@ public final class Suggestions
       if (should_lookup_alternate_case(r_exact.prefix_ptr))
       {
         Cdict.Result r_alt = dict.find(alternate_first_character(word));
-        String result = first_not_in(words_at(dict, r_alt, blocked_words()),
+        String result = first_not_in(words_at(dict, r_alt, blocked_words(dict)),
             suggestions, i);
         if (result != null && i < MAX_COUNT)
           suggestions[i++] = result;
@@ -314,6 +337,9 @@ public final class Suggestions
             learned_followers(previous_word)))
         if (i < MAX_COUNT && !already_in(suggestions, i, result))
           suggestions[i++] = result;
+      if (_languages != null)
+        exact_main_dictionary_result = add_other_languages(typed_word, word, i,
+            exact_main_dictionary_result, learned_followers(previous_word));
     }
     else if (previous_word != null)
       for (String result : longer_words(followers_of(previous_word), word))
@@ -339,6 +365,10 @@ public final class Suggestions
           || exact_main_dictionary_result.equalsIgnoreCase(typed_word)))
       place_exact_dictionary_result_first(suggestions, personal_suggestions, types,
           exact_main_dictionary_result);
+    _can_replace_typed_word = _languages == null || dict == null
+      || suggestions[0] == null || personal_suggestions[0]
+      || suggestions[0].equalsIgnoreCase(typed_word)
+      || is_right_language(dict, suggestions[0]);
     boolean capitalize = first_char_upper
       || (sentence_start && _config.capitalize_suggestions_at_sentence_start);
     if (capitalize)
@@ -351,13 +381,99 @@ public final class Suggestions
     return count;
   }
 
+  /** Mix the [count] first suggestions with words in the other languages,
+      depending on how likely the languages are. Returns the new value for
+      [exact], the word that was typed as it is in the current dictionary. */
+  private String add_other_languages(String typed_word, String word, int count,
+      String exact, List<String> learned)
+  {
+    Cdict current = _config.current_dictionary;
+    List<String> words = new ArrayList<String>();
+    List<Double> scores = new ArrayList<Double>();
+    for (int i = 0; i < count; i++)
+    {
+      words.add(suggestions[i]);
+      scores.add(learned.contains(suggestions[i]) ? Double.MAX_VALUE
+          : (double)dictionary_frequency(current, suggestions[i]));
+    }
+    boolean first_char_upper = Character.isUpperCase(typed_word.codePointAt(0));
+    for (int language : _languages.others())
+    {
+      Cdict dict = _languages.dict(language);
+      boolean ruled_out = _languages.is_ruled_out(language);
+      String match = find_typed_word(dict, typed_word, blocked_words(dict));
+      // Names in an unlikely language are not worth changing the case.
+      if (match != null && ruled_out && !first_char_upper
+          && Character.isUpperCase(match.codePointAt(0)))
+        match = null;
+      if (match != null && (exact == null || !exact.equalsIgnoreCase(typed_word)
+            || (match.equals(typed_word) && !ruled_out)))
+        exact = match;
+      int at = 0;
+      for (String w : other_language_candidates(dict, typed_word, word, ruled_out))
+      {
+        if (contains_ignore_case(words, w))
+          continue;
+        double score = dictionary_frequency(dict, w) - _languages.penalty(language);
+        while (at < words.size() && scores.get(at) >= score)
+          at++;
+        if (at >= MAX_COUNT)
+          break;
+        words.add(at, w);
+        scores.add(at, score);
+        at++;
+      }
+    }
+    // Keep a valid word in any language.
+    if (exact != null && exact.equalsIgnoreCase(typed_word))
+    {
+      for (int i = words.size() - 1; i >= 0; i--)
+        if (words.get(i).equalsIgnoreCase(exact))
+          words.remove(i);
+      words.add(0, exact);
+    }
+    for (int i = 0; i < MAX_COUNT; i++)
+      suggestions[i] = (i < words.size()) ? words.get(i) : null;
+    return exact;
+  }
+
+  private List<String> other_language_candidates(Cdict dict, String typed_word,
+      String word, boolean ruled_out)
+  {
+    List<String> results = new ArrayList<String>();
+    List<String> aliases = words_at(dict, dict.find(word), blocked_words(dict));
+    if (!aliases.isEmpty())
+      results.add(aliases.get(0));
+    // Searching for similar words is slow.
+    List<String> corrections = (ruled_out || word.length() < 3) ?
+      Collections.<String>emptyList() :
+      find_corrections(dict, typed_word, word, aliases.isEmpty());
+    results.addAll(merge_candidates(dict, typed_word,
+          find_completions(dict, word, null), corrections,
+          Collections.<String>emptyList()));
+    return results;
+  }
+
+  /** Whether [word] exists in the current language and in every other language
+      that might be the one being typed. */
+  private boolean is_right_language(Cdict dict, String word)
+  {
+    if (find_typed_word(dict, word) == null)
+      return false;
+    for (int language : _languages.others())
+      if (!_languages.is_ruled_out(language)
+          && find_typed_word(_languages.dict(language), word) == null)
+        return false;
+    return true;
+  }
+
   /** Words that are similar to [word], the most likely first. [word] is
       [typed_word] without diacritics. */
   List<String> find_corrections(Cdict dict, String typed_word, String word,
       boolean search_swapped)
   {
     List<String> results = new ArrayList<String>();
-    Set<String> blocked = blocked_words();
+    Set<String> blocked = blocked_words(dict);
     for (int index : dict.distance(word, 1,
           CORRECTIONS_TO_RANK + blocked_margin(blocked)))
     {
@@ -385,7 +501,7 @@ public final class Suggestions
   {
     int score = frequency(dict, correction);
     if (score >= 0 && neighbors().is_neighbor_typo(typed_word, correction))
-      score += (_prediction_controller != null) ?
+      score += is_ranked(dict) ?
         NEIGHBOR_ADVANTAGE_RANKED : NEIGHBOR_ADVANTAGE;
     return score;
   }
@@ -395,7 +511,7 @@ public final class Suggestions
   List<String> merge_candidates(Cdict dict, String typed_word,
       List<String> completions, List<String> corrections, List<String> learned)
   {
-    int advantage = (_prediction_controller != null) ?
+    int advantage = is_ranked(dict) ?
       COMPLETION_ADVANTAGE_RANKED : COMPLETION_ADVANTAGE;
     List<String> results = new ArrayList<String>();
     int next = 0;
@@ -411,10 +527,18 @@ public final class Suggestions
     return results;
   }
 
+  /** Whether the frequencies come from the predictions, which are only
+      available for the current dictionary. */
+  private boolean is_ranked(Cdict dict)
+  {
+    return _prediction_controller != null
+      && (_languages == null || dict == _config.current_dictionary);
+  }
+
   /** The predictions distinguish more frequencies than [Cdict.freq]. */
   int frequency(Cdict dict, String word)
   {
-    if (_prediction_controller != null)
+    if (is_ranked(dict))
       return _prediction_controller.word_frequency(word);
     return dictionary_frequency(dict, word);
   }
@@ -434,9 +558,9 @@ public final class Suggestions
       diacritics. */
   List<String> find_completions(Cdict dict, String word, String previous_word)
   {
-    boolean ranked = _prediction_controller != null;
+    boolean ranked = is_ranked(dict);
     final Map<String, Integer> scores = new LinkedHashMap<String, Integer>();
-    Set<String> blocked = blocked_words();
+    Set<String> blocked = blocked_words(dict);
     // Nouns and names are capitalized in the dictionary.
     for (String prefix : new String[] { word, alternate_first_character(word) })
       for (int index : dict.suffixes(dict.find(prefix),
@@ -607,10 +731,58 @@ public final class Suggestions
       b.of(_config.current_dictionary_name);
   }
 
-  /** Whether [word] is in the dictionary with the same case and not blocked. */
-  public boolean knows_exactly(Cdict dict, String word)
+  /** The words of [dict] that the user blocked. */
+  private Set<String> blocked_words(Cdict dict)
   {
-    return dictionary_frequency(dict, word) >= 0 && !blocked_words().contains(word);
+    BlockedWords b = BlockedWords.instance();
+    String name = dictionary_name(dict);
+    return (b == null || name == null) ? Collections.<String>emptySet() : b.of(name);
+  }
+
+  private String dictionary_name(Cdict dict)
+  {
+    if (_config == null || dict == _config.current_dictionary || _languages == null)
+      return (_config == null) ? null : _config.current_dictionary_name;
+    for (int language : _languages.others())
+      if (_languages.dict(language) == dict)
+        return _languages.names().get(language);
+    return null;
+  }
+
+  /** The current dictionary and those of the other languages. */
+  private List<Cdict> dictionaries()
+  {
+    List<Cdict> results = new ArrayList<Cdict>();
+    if (_config != null && _config.current_dictionary != null)
+      results.add(_config.current_dictionary);
+    if (_languages != null)
+      for (int language : _languages.others())
+        results.add(_languages.dict(language));
+    return results;
+  }
+
+  /** Whether [word] is in a dictionary with the same case and not blocked. */
+  public boolean knows_exactly(String word)
+  {
+    for (Cdict dict : dictionaries())
+    {
+      if (dictionary_frequency(dict, word) >= 0
+          && !blocked_words(dict).contains(word))
+        return true;
+      // The case used in the current language is preferred.
+      if (find_typed_word(dict, word, blocked_words(dict)) != null)
+        return false;
+    }
+    return false;
+  }
+
+  /** Whether [word] is in one of the dictionaries. */
+  public boolean knows(String word)
+  {
+    for (Cdict dict : dictionaries())
+      if (dict.find(word).found)
+        return true;
+    return false;
   }
 
   /** Number of additional words to query to make up for the blocked ones. */
@@ -621,26 +793,30 @@ public final class Suggestions
 
   /** Don't suggest a word anymore. [candidate] is the text of a suggestion, which
       might have been capitalized. Returns the blocked word or [null] if it is
-      not in the current dictionary. */
+      not in the dictionaries. */
   public String block_candidate(String candidate, CandidateType type)
   {
     BlockedWords b = BlockedWords.instance();
     if (b == null || _config == null || _config.current_dictionary_name == null
         || candidate.length() == 0)
       return null;
-    Cdict dict = _config.current_dictionary;
-    String word = null;
-    if (dict != null)
+    String blocked = null;
+    for (Cdict dict : dictionaries())
       for (String variant : new String[] { candidate,
         alternate_first_character(candidate), candidate.toLowerCase(Locale.getDefault()) })
-        if (word == null && !blocked_words().contains(variant)
+        if (!blocked_words(dict).contains(variant)
             && dictionary_frequency(dict, variant) >= 0)
-          word = variant;
+        {
+          // The same word might be suggested from several languages.
+          if (b.set_blocked(dictionary_name(dict), variant, true) && blocked == null)
+            blocked = variant;
+          break;
+        }
     // The next-word predictions know other words.
-    if (word == null && type == CandidateType.NEXT_WORD)
-      word = candidate;
-    return (word != null && b.set_blocked(_config.current_dictionary_name, word, true))
-      ? word : null;
+    if (blocked == null && type == CandidateType.NEXT_WORD
+        && b.set_blocked(_config.current_dictionary_name, candidate, true))
+      blocked = candidate;
+    return blocked;
   }
 
   /** The first of [words] that is not in [candidates] or [null]. */

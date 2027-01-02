@@ -36,6 +36,10 @@
     <string name="pref_category_suggestions">Suggestions</string>
     <string name="pref_suggestions_title">Suggestions</string>
     <string name="pref_suggestions_summary">Enable word completion and spell checking</string>
+    <string name="pref_typing_languages_title">Type in several languages</string>
+    <string name="pref_typing_languages_off">Off. Choose two or three languages to get suggestions from all of them. The language is recognized while you type, on your device.</string>
+    <string name="pref_typing_languages_not_installed">Install at least two dictionaries first</string>
+    <string name="pref_typing_languages_too_many">Choose at most %d languages</string>
     <string name="pref_next_word_predictions_title">Next-word predictions</string>
     <string name="pref_next_word_predictions_summary">Suggest the next word and use the previous word to improve suggestions, offline on your device</string>
     <string name="pref_learn_word_sequences_title">Learn from what you type</string>

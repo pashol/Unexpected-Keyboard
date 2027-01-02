@@ -535,4 +535,22 @@ public class CurrentlyTypedWordTest
     assertNull(CurrentlyTypedWord.previous_word("abe ges", true, "ges"));
     assertEquals("habe", CurrentlyTypedWord.previous_word("h habe ges", true, "ges"));
   }
+
+  @Test
+  public void recent_words_are_complete_and_ordered()
+  {
+    java.util.List<String> none = java.util.Collections.<String>emptyList();
+    assertEquals(none, CurrentlyTypedWord.recent_words("", false, 8));
+    assertEquals(none, CurrentlyTypedWord.recent_words("hel", false, 8));
+    assertEquals(java.util.Arrays.asList("one", "two"),
+        CurrentlyTypedWord.recent_words("one two thr", false, 8));
+    // Previous sentences are in the same language.
+    assertEquals(java.util.Arrays.asList("C'est", "ça", "Oui"),
+        CurrentlyTypedWord.recent_words("C'est ça!\nOui, ", false, 8));
+    assertEquals(java.util.Arrays.asList("two", "three"),
+        CurrentlyTypedWord.recent_words("one two 2nd three ", false, 2));
+    // The first word might be truncated.
+    assertEquals(java.util.Arrays.asList("two"),
+        CurrentlyTypedWord.recent_words("ne two ", true, 8));
+  }
 }

@@ -64,7 +64,7 @@ public final class UserDictionary
       _instance = new UserDictionary(new File(context.getFilesDir(), "user_words.txt"));
   }
 
-  static boolean is_storage_unlocked(Context context)
+  public static boolean is_storage_unlocked(Context context)
   {
     if (VERSION.SDK_INT < 24)
       return true;

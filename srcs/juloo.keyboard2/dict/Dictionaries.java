@@ -106,6 +106,23 @@ public final class Dictionaries
     return null;
   }
 
+  /** The main dictionaries of the [chosen] languages, indexed by name. [null] if
+      [current] is not one of them or if there is no other. */
+  public Map<String, Cdict> load_together(Set<String> chosen, String current)
+  {
+    if (!chosen.contains(current))
+      return null;
+    Map<String, Cdict> results = new TreeMap<String, Cdict>();
+    for (String name : chosen)
+    {
+      Cdict[] dicts = load(name);
+      Cdict main = (dicts == null) ? null : find_by_name(dicts, "main");
+      if (main != null)
+        results.put(name, main);
+    }
+    return (results.size() < 2 || !results.containsKey(current)) ? null : results;
+  }
+
   /** Short label for a dictionary, for example ["DE"] for ["de_CH"]. The region
       is included if an other installed dictionary has the same language. */
   public static String short_label(Set<String> installed, String dict_name)

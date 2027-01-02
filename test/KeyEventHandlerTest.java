@@ -539,6 +539,24 @@ public class KeyEventHandlerTest
   }
 
   @Test
+  public void space_bar_keeps_the_word_when_the_language_is_unclear() throws Exception
+  {
+    FakeInputConnection connection = new FakeInputConnection("wor");
+    KeyEventHandler handler = new_handler(connection);
+    handler._typedword._enabled = true;
+    handler._typedword.set_current_word("wor");
+    handler._space_bar_auto_complete = true;
+    handler._suggestions.suggestions[0] = "world";
+    handler._suggestions.count = 1;
+    java.lang.reflect.Field field =
+      Suggestions.class.getDeclaredField("_can_replace_typed_word");
+    field.setAccessible(true);
+    field.set(handler._suggestions, false);
+    handler.handle_space_bar();
+    assertEquals("wor ", connection.text());
+  }
+
+  @Test
   public void backspace_does_not_undo_autocomplete_after_cursor_moved()
   {
     FakeInputConnection connection = new FakeInputConnection("one two wor");

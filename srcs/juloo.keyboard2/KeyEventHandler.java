@@ -11,9 +11,9 @@ import android.view.inputmethod.InputConnection;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
-import juloo.cdict.Cdict;
 import juloo.keyboard2.stats.TypingStats;
 import juloo.keyboard2.suggestions.Suggestions;
+import juloo.keyboard2.suggestions.TypingLanguages;
 import juloo.keyboard2.suggestions.UserDictionary;
 import juloo.keyboard2.suggestions.WordSequences;
 
@@ -51,6 +51,8 @@ public final class KeyEventHandler
   LastAction _next_last_action = null;
   /** If not [null], receives what is typed instead of the editor. */
   TextCapture _capture = null;
+  /** Whether [_typedword] is about the current editor. */
+  private boolean _editing = false;
 
   /** The last two words that were typed. Learned when the user continues
       without correcting them, see [learn_sequence]. */
@@ -78,11 +80,13 @@ public final class KeyEventHandler
   public void finished()
   {
     commit_sequence();
+    _editing = false;
   }
 
   /** Editing just started. */
   public void started()
   {
+    _editing = true;
     _sequence_word = null;
     InputConnection ic = _recv.getCurrentInputConnection();
     _autocap.started(_config, ic);
@@ -382,8 +386,7 @@ public final class KeyEventHandler
     update_meta_state(mods);
     Suggestions.CandidateCase candidate_case = candidate_case_for_shift(shift_state);
     if (_suggestions.set_candidate_case(candidate_case))
-      _suggestions.currently_typed_word(_typedword.get(),
-          _typedword.sentence_start(), _typedword.preceding_words_for_next_word());
+      refresh_suggestions();
   }
 
   static Suggestions.CandidateCase candidate_case_for_shift(
@@ -502,7 +505,16 @@ public final class KeyEventHandler
   public void currently_typed_word(String word, boolean sentence_start,
       List<String> preceding_words)
   {
+    update_language();
     _suggestions.currently_typed_word(word, sentence_start, preceding_words);
+  }
+
+  /** Guess the language from the text before the cursor. */
+  private void update_language()
+  {
+    if (_editing && _suggestions.set_language_context(
+          _typedword.recent_words(TypingLanguages.CONTEXT_WORDS)))
+      _recv.typing_language_changed();
   }
 
   /** Refresh the suggestions immediately after dictionary changed. */
@@ -982,6 +994,7 @@ public final class KeyEventHandler
     }
     else if (_space_bar_auto_complete && _suggestions.count > 0
         && _suggestions.types[0] == Suggestions.CandidateType.COMPLETION
+        && _suggestions.can_replace_typed_word()
         && changes_typed_word(_suggestions.suggestions[0], _typedword.get())
         && !_typedword.is_selection_not_empty()
         && _typedword.cursor_relative() == 0
@@ -1058,6 +1071,8 @@ public final class KeyEventHandler
     public void selection_state_changed(boolean selection_is_ongoing);
     public InputConnection getCurrentInputConnection();
     public Handler getHandler();
+    /** The language being typed changed, see [Suggestions.set_languages]. */
+    public default void typing_language_changed() {}
   }
 
   class Autocapitalisation_callback implements Autocapitalisation.Callback
@@ -1140,24 +1155,22 @@ public final class KeyEventHandler
           is_in_main_dictionary(text), text, " ", true);
   }
 
-  /** Whether the main dictionary has [word] with the same case. Otherwise, it
+  /** Whether the main dictionaries have [word] with the same case. Otherwise, it
       must be learned when the user insists on it, even if the dictionary knows
       it with an other case. Capitalized words are not considered, they might
       start a sentence. */
   boolean is_suggested_as_typed(String word)
   {
-    Cdict dictionary = _config == null ? null : _config.current_dictionary;
     if (word.length() == 0 || Character.isUpperCase(word.codePointAt(0)))
       return is_in_main_dictionary(word);
-    return dictionary != null && _suggestions.knows_exactly(dictionary, word);
+    return _suggestions.knows_exactly(word);
   }
 
   boolean is_in_main_dictionary(String word)
   {
-    final Cdict dictionary = _config == null ? null : _config.current_dictionary;
-    return dictionary != null && dictionary_knows_word(new WordLookup()
+    return dictionary_knows_word(new WordLookup()
     {
-      public boolean found(String candidate) { return dictionary.find(candidate).found; }
+      public boolean found(String candidate) { return _suggestions.knows(candidate); }
     }, word);
   }
 

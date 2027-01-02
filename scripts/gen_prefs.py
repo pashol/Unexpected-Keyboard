@@ -43,6 +43,9 @@ def preferences():
     Category("pref_category_suggestions", [
       Bool("suggestions", True, title="pref_suggestions_title",
            summary="@string/pref_suggestions_summary"),
+      Custom("juloo.keyboard2.prefs.TypingLanguagesPreference",
+             {"android:key": "typing_languages"},
+             title="pref_typing_languages_title"),
       Bool("next_word_predictions_enabled", False,
            title="pref_next_word_predictions_title",
            summary="@string/pref_next_word_predictions_summary"),

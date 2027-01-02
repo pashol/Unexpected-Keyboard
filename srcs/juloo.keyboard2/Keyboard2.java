@@ -32,19 +32,23 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.io.File;
 import java.io.IOException;
 import juloo.cdict.Cdict;
+import juloo.keyboard2.dict.AppLanguages;
 import juloo.keyboard2.dict.Dictionaries;
 import juloo.keyboard2.dict.DictionariesActivity;
 import juloo.keyboard2.dict.DictionarySwitcher;
+import juloo.keyboard2.prefs.TypingLanguagesPreference;
 import juloo.keyboard2.stats.TypingStats;
 import juloo.keyboard2.suggestions.CandidatesView;
 import juloo.keyboard2.suggestions.InlineAutofillView;
 import juloo.keyboard2.suggestions.BlockedWords;
 import juloo.keyboard2.suggestions.Suggestions;
+import juloo.keyboard2.suggestions.TypingLanguages;
 import juloo.keyboard2.suggestions.UserDictionary;
 import juloo.keyboard2.suggestions.WordSequences;
 import juloo.keyboard2.prediction.EditorPredictionPolicy;
@@ -78,6 +82,12 @@ public class Keyboard2 extends InputMethodService
   private int _prediction_generation = 0;
   private final ExecutorService _prediction_executor =
       Executors.newSingleThreadExecutor();
+  /** Guess the language typed in the current editor. [null] unless several
+      languages are typed at the same time. */
+  private TypingLanguages _typing_languages = null;
+  private int _typing_languages_layout;
+  /** [null] until needed. */
+  private AppLanguages _app_languages = null;
   /** Installed and current locales. */
   private Dictionaries _dictionaries;
   private ViewGroup _emojiPane = null;
@@ -173,12 +183,68 @@ public class Keyboard2 extends InputMethodService
   {
     _config.should_show_dictionary_switch =
       (_config.device_locales.installed.size() > 0);
+    Set<String> installed = _dictionaries.get_installed();
     String dict_name = _dictionaries.get_selected(_config);
     // The selected dictionary might have been uninstalled.
-    if (dict_name == null || !_dictionaries.get_installed().contains(dict_name))
+    if (dict_name == null || !installed.contains(dict_name))
+    {
       dict_name = (_config.device_locales.default_ != null) ?
         _config.device_locales.default_.dictionary : null;
+      // The user chose other languages than the one of the device.
+      if (_config.typing_languages.size() >= 2
+          && !_config.typing_languages.contains(dict_name))
+        for (String name : new TreeSet<String>(installed))
+          if (_config.typing_languages.contains(name))
+          {
+            dict_name = name;
+            break;
+          }
+    }
+    dict_name = refresh_typing_languages(dict_name);
     _dictionaries.set_current_dictionary(_config, dict_name);
+  }
+
+  /** Returns the dictionary to use instead of the [selected] one when several
+      languages are typed at the same time. */
+  private String refresh_typing_languages(String selected)
+  {
+    Map<String, Cdict> dicts = (selected == null || !_config.suggestions) ? null :
+      _dictionaries.load_together(_config.typing_languages, selected);
+    int layout = _config.current_layout_index();
+    if (dicts == null)
+      _typing_languages = null;
+    // Otherwise, continue with the language that was recognized.
+    else if (_typing_languages == null || _typing_languages_layout != layout
+        || !_typing_languages.names().equals(new ArrayList<String>(dicts.keySet())))
+    {
+      AppLanguages apps = app_languages();
+      EditorInfo info = getCurrentInputEditorInfo();
+      String last = (apps == null || info == null || info.packageName == null) ?
+        null : apps.get(info.packageName, layout);
+      _typing_languages = new TypingLanguages(dicts,
+          (last != null && dicts.containsKey(last)) ? last : selected);
+      _typing_languages_layout = layout;
+    }
+    _suggestions.set_languages(_typing_languages);
+    return (_typing_languages == null) ? selected : _typing_languages.current();
+  }
+
+  /** [null] if the device is locked. */
+  private AppLanguages app_languages()
+  {
+    if (_app_languages == null && UserDictionary.is_storage_unlocked(this))
+      _app_languages = AppLanguages.load(this);
+    return _app_languages;
+  }
+
+  private void remember_app_language()
+  {
+    EditorInfo info = getCurrentInputEditorInfo();
+    AppLanguages apps = app_languages();
+    if (apps != null && info != null && info.packageName != null
+        && _config.editor_config.allow_learning)
+      apps.set(info.packageName, _typing_languages_layout,
+          _typing_languages.current());
   }
 
   /** Remember and apply the dictionary chosen by the user for the current
@@ -187,6 +253,12 @@ public class Keyboard2 extends InputMethodService
   {
     _dictionaries.set_selected(_config, dict_name);
     refresh_current_dictionary();
+    if (_typing_languages != null)
+    {
+      _typing_languages.choose(dict_name);
+      remember_app_language();
+      refresh_current_dictionary();
+    }
     refresh_candidates_view();
     refresh_predictions();
   }
@@ -330,6 +402,8 @@ public class Keyboard2 extends InputMethodService
   public void onStartInputView(EditorInfo info, boolean restarting)
   {
     stop_emoji_search();
+    if (!restarting)
+      _typing_languages = null;
     _config.editor_config.refresh(info, getResources());
     refresh_config();
     _config.refresh_special_layout(getResources());
@@ -553,7 +627,10 @@ public class Keyboard2 extends InputMethodService
     final UserDictionary dictionary = UserDictionary.instance();
     final WordSequences sequences = WordSequences.instance();
     final TypingStats statistics = TypingStats.instance();
+    final AppLanguages app_languages = _app_languages;
     Runnable save = () -> {
+      if (app_languages != null)
+        app_languages.flush();
       if (statistics != null)
         statistics.flush();
       if (dictionary != null)
@@ -592,6 +669,15 @@ public class Keyboard2 extends InputMethodService
   public void onSharedPreferenceChanged(SharedPreferences _prefs, String _key)
   {
     refresh_config();
+    if (_key.equals(TypingLanguagesPreference.KEY))
+    {
+      if (_config.typing_languages.size() < 2)
+      {
+        _app_languages = null;
+        AppLanguages.delete(this);
+      }
+      refresh_predictions();
+    }
     if (_key.equals("next_word_predictions_enabled"))
       rebuild_prediction_controller(getCurrentInputEditorInfo());
     if (_key.equals("learn_word_sequences"))
@@ -770,6 +856,16 @@ public class Keyboard2 extends InputMethodService
     public Handler getHandler()
     {
       return _handler;
+    }
+
+    public void typing_language_changed()
+    {
+      if (_typing_languages == null)
+        return;
+      remember_app_language();
+      refresh_current_dictionary();
+      refresh_candidates_view();
+      refresh_predictions();
     }
 
     public void set_suggestions(Suggestions suggestions)

@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import juloo.keyboard2.prefs.TypingLanguagesPreference;
 import juloo.keyboard2.stats.TypingStats;
 import juloo.keyboard2.suggestions.BlockedWordsActivity;
 import juloo.keyboard2.suggestions.UserDictionary;
@@ -280,6 +281,16 @@ public class SettingsActivity extends PreferenceActivity
   {
     // Can't communicate with the user here.
     finish();
+  }
+
+  @Override
+  protected void onResume()
+  {
+    super.onResume();
+    TypingLanguagesPreference languages =
+      (TypingLanguagesPreference)findPreference(TypingLanguagesPreference.KEY);
+    if (languages != null) // The settings are not shown in direct-boot mode
+      languages.refresh_entries();
   }
 
   protected void onStop()

@@ -443,6 +443,46 @@ public final class CurrentlyTypedWord
     return words;
   }
 
+  /** Return up to [max] complete words before the word being typed, even if they
+      are in previous sentences. Words containing digits are ignored. */
+  List<String> recent_words(int max)
+  {
+    if (_has_selection || !_context_known)
+      return Collections.emptyList();
+    return recent_words(_text_before_cursor, _context_ambiguous, max);
+  }
+
+  static List<String> recent_words(String context, boolean context_ambiguous,
+      int max)
+  {
+    ArrayList<String> words = new ArrayList<>();
+    int end = context.length();
+    // The word being typed
+    while (end > 0 && is_word_char(context.codePointBefore(end)))
+      end -= Character.charCount(context.codePointBefore(end));
+    while (end > 0 && words.size() < max)
+    {
+      int start = end;
+      boolean has_digit = false;
+      while (start > 0 && is_word_char(context.codePointBefore(start)))
+      {
+        int c = context.codePointBefore(start);
+        has_digit |= !Character.isLetter(c) && c != '\'';
+        start -= Character.charCount(c);
+      }
+      if (start == end) // Separator
+      {
+        end -= Character.charCount(context.codePointBefore(end));
+        continue;
+      }
+      if (!has_digit && (start > 0 || !context_ambiguous))
+        words.add(context.substring(start, end));
+      end = start;
+    }
+    Collections.reverse(words);
+    return words;
+  }
+
   /** The word before the word being typed or [null] if they are not in the same
       sentence. */
   String previous_word()

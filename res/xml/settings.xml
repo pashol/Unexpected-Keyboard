@@ -18,6 +18,7 @@
   </PreferenceCategory>
   <PreferenceCategory android:title="@string/pref_category_suggestions">
     <CheckBoxPreference android:key="suggestions" android:defaultValue="true" android:title="@string/pref_suggestions_title" android:summary="@string/pref_suggestions_summary" />
+    <juloo.keyboard2.prefs.TypingLanguagesPreference android:key="typing_languages" android:title="@string/pref_typing_languages_title" />
     <CheckBoxPreference android:key="next_word_predictions_enabled" android:defaultValue="false" android:title="@string/pref_next_word_predictions_title" android:summary="@string/pref_next_word_predictions_summary" />
     <CheckBoxPreference android:key="learn_word_sequences" android:defaultValue="false" android:title="@string/pref_learn_word_sequences_title" android:summary="@string/pref_learn_word_sequences_summary" android:dependency="next_word_predictions_enabled" />
     <CheckBoxPreference android:key="user_dictionary_enabled" android:defaultValue="false" android:title="@string/pref_user_dictionary_enabled_title" android:summary="@string/pref_user_dictionary_enabled_summary" />

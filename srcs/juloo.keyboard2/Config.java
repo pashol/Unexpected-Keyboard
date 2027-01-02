@@ -8,12 +8,14 @@ import android.util.TypedValue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import juloo.cdict.Cdict;
 import juloo.keyboard2.dict.Dictionaries;
 import juloo.keyboard2.prefs.CustomExtraKeysPreference;
 import juloo.keyboard2.prefs.ExtraKeysPreference;
 import juloo.keyboard2.prefs.LayoutsPreference;
+import juloo.keyboard2.prefs.TypingLanguagesPreference;
 import juloo.keyboard2.stats.TypingStats;
 import juloo.keyboard2.suggestions.Suggestions;
 
@@ -67,6 +69,8 @@ public final class Config extends ConfigPrefs
   public Map<KeyValue, KeyboardData.PreferredPos> extra_keys_param;
   public Map<KeyValue, KeyboardData.PreferredPos> extra_keys_custom;
   public DeviceLocales device_locales = null;
+  /** Dictionaries chosen to be used at the same time. */
+  public Set<String> typing_languages;
   public Cdict current_dictionary = null; // Might be 'null'.
   public Cdict emoji_dictionary = null; // Might be 'null'.
   public String current_dictionary_name = null; // Internal name for the current dictionary
@@ -159,6 +163,7 @@ public final class Config extends ConfigPrefs
     theme = getThemeId(res, super.theme);
     extra_keys_param = ExtraKeysPreference.get_extra_keys(_prefs);
     extra_keys_custom = CustomExtraKeysPreference.get(_prefs);
+    typing_languages = TypingLanguagesPreference.get(_prefs);
     // Set by the keyboard itself, these have no UI and no entry in [ConfigPrefs].
     clipboard_history_enabled = _prefs.getBoolean("clipboard_history_enabled", false);
     _current_layout_id_narrow = _prefs.getInt("current_layout_portrait", 0);
