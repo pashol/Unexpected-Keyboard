@@ -216,7 +216,6 @@
     <string name="pref_clipboard_history_duration_30">maximal 30 Minuten</string>
     <string name="pref_clipboard_history_duration_stop">Bis die App stoppt</string>
     <string name="pref_dialog_edit_text">eigene Definition</string>
-    <string name="dictionaries_from_internet">Lade ein Wörterbuch aus dem Internet</string>
     <string name="dictionaries_installed">Installierte Wörterbücher:</string>
     <string name="dictionaries_available">Verfügbare Wörterbücher. Zum Herunterladen antippen:</string>
     <string name="dictionaries_import_button">Wörterbuchdatei importieren</string>

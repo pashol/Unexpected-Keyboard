@@ -147,7 +147,6 @@
     <string name="key_descr_delete_word">Woord verwijderen</string>
     <string name="key_descr_forward_delete_word">Verwijder een woord aan de rechterkant</string>
     <string name="key_descr_gesture">Beweging</string>
-    <string name="dictionaries_from_internet">Download een woordenboek van het internet</string>
     <string name="toast_no_voice_input">Geen \'spraak-naar-text\' app geinstalleerd</string>
     <string name="launcher_button_dictionaries">Woordenboeken installeren</string>
     <string name="pref_category_clipboard">Klembord</string>
