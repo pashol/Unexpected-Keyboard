@@ -39,6 +39,26 @@
     <item>landscape</item>
     <item>never</item>
   </string-array>
+  <string-array name="pref_number_entry_layout_entries">
+    <item>@string/pref_number_entry_layout_pin</item>
+    <item>@string/pref_number_entry_layout_number</item>
+    <item>@string/pref_number_entry_layout_normal</item>
+  </string-array>
+  <string-array name="pref_number_entry_layout_values">
+    <item>pin</item>
+    <item>number</item>
+    <item>normal</item>
+  </string-array>
+  <string-array name="pref_change_method_key_replacement_entries">
+    <item>@string/pref_change_method_key_replacement_e_picker</item>
+    <item>@string/pref_change_method_key_replacement_e_prev</item>
+    <item>@string/pref_change_method_key_replacement_e_next</item>
+  </string-array>
+  <string-array name="pref_change_method_key_replacement_values">
+    <item>picker</item>
+    <item>prev</item>
+    <item>next</item>
+  </string-array>
   <string-array name="pref_swipe_dist_entries">
     <item>@string/pref_swipe_dist_e_very_short</item>
     <item>@string/pref_swipe_dist_e_short</item>
@@ -74,34 +94,6 @@
     <item>60</item>
     <item>30</item>
     <item>15</item>
-  </string-array>
-  <string-array name="pref_physical_keyboard_behavior_entries">
-    <item>@string/pref_physical_keyboard_behavior_hide</item>
-    <item>@string/pref_physical_keyboard_behavior_show</item>
-  </string-array>
-  <string-array name="pref_physical_keyboard_behavior_values">
-    <item>hide</item>
-    <item>show</item>
-  </string-array>
-  <string-array name="pref_change_method_key_replacement_entries">
-    <item>@string/pref_change_method_key_replacement_e_picker</item>
-    <item>@string/pref_change_method_key_replacement_e_prev</item>
-    <item>@string/pref_change_method_key_replacement_e_next</item>
-  </string-array>
-  <string-array name="pref_change_method_key_replacement_values">
-    <item>picker</item>
-    <item>prev</item>
-    <item>next</item>
-  </string-array>
-  <string-array name="pref_number_entry_layout_entries">
-    <item>@string/pref_number_entry_layout_pin</item>
-    <item>@string/pref_number_entry_layout_number</item>
-    <item>@string/pref_number_entry_layout_normal</item>
-  </string-array>
-  <string-array name="pref_number_entry_layout_values">
-    <item>pin</item>
-    <item>number</item>
-    <item>normal</item>
   </string-array>
   <string-array name="pref_theme_entries">
     <item>@string/pref_theme_e_system</item>
@@ -156,5 +148,13 @@
     <item>5</item>
     <item>30</item>
     <item>-1</item>
+  </string-array>
+  <string-array name="pref_physical_keyboard_behavior_entries">
+    <item>@string/pref_physical_keyboard_behavior_hide</item>
+    <item>@string/pref_physical_keyboard_behavior_show</item>
+  </string-array>
+  <string-array name="pref_physical_keyboard_behavior_values">
+    <item>hide</item>
+    <item>show</item>
   </string-array>
 </resources>

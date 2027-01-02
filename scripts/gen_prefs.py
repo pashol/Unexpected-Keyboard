@@ -9,7 +9,56 @@ from itertools import chain
 
 def preferences():
   return [
-    Category("pref_category_layout", [
+    Page("languages", [
+      Custom("Preference", {"android:key": "dictionaries"},
+             title="launcher_button_dictionaries"),
+      Custom("juloo.keyboard2.prefs.TypingLanguagesPreference",
+             {"android:key": "typing_languages"},
+             title="pref_typing_languages_title",
+             dependency="suggestions"),
+      Bool("user_dictionary_enabled", False,
+           title="pref_user_dictionary_enabled_title",
+           summary="@string/pref_user_dictionary_enabled_summary"),
+      Custom("Preference", {"android:key": "user_dictionary_export"},
+             title="pref_user_dictionary_export"),
+      Custom("Preference", {"android:key": "user_dictionary_import"},
+             title="pref_user_dictionary_import"),
+      Custom("Preference", {"android:key": "blocked_words",
+                            "android:summary": "@string/pref_blocked_words_summary"},
+             title="pref_blocked_words"),
+    ]),
+
+    Page("suggestions", [
+      Bool("suggestions", True, title="pref_suggestions_title",
+           summary="@string/pref_suggestions_summary"),
+      Bool("next_word_predictions_enabled", False,
+           title="pref_next_word_predictions_title",
+           summary="@string/pref_next_word_predictions_summary",
+           dependency="suggestions"),
+      Bool("learn_word_sequences", False,
+           title="pref_learn_word_sequences_title",
+           summary="@string/pref_learn_word_sequences_summary",
+           dependency="next_word_predictions_enabled"),
+      Bool("space_bar_auto_complete", False,
+           title="pref_space_bar_auto_complete_title",
+           summary="@string/pref_space_bar_auto_complete_summary",
+           dependency="suggestions"),
+      Bool("suggestions_add_space", True,
+           title="pref_suggestions_add_space_title",
+           summary="@string/pref_suggestions_add_space_summary",
+           dependency="suggestions"),
+      Bool("capitalize_suggestions_at_sentence_start", True,
+           title="pref_capitalize_suggestions_at_sentence_start_title",
+           summary="@string/pref_capitalize_suggestions_at_sentence_start_summary",
+           dependency="suggestions"),
+      Bool("auto_space_after_punct", True,
+           title="pref_auto_space_after_punct_title",
+           summary="@string/pref_auto_space_after_punct_summary"),
+      Bool("autocapitalisation", True, title="pref_autocapitalisation_title",
+           summary="@string/pref_autocapitalisation_summary"),
+    ]),
+
+    Page("layout", [
       Custom("juloo.keyboard2.prefs.LayoutsPreference"),
       Screen("pref_extra_keys_title", [
         Category("pref_extra_keys_custom", [
@@ -18,7 +67,7 @@ def preferences():
         Category("pref_extra_keys_internal", [
           Custom("juloo.keyboard2.prefs.ExtraKeysPreference"),
         ]),
-      ]),
+      ], key="screen_extra_keys"),
       Enum("number_row", [
         ("no_number_row", "pref_show_number_row_no_number_row"),
         ("no_symbols", "pref_show_number_row_no_symbols"),
@@ -38,46 +87,19 @@ def preferences():
         ("landscape", "pref_split_layout_landscape"),
         ("never", "pref_split_layout_never"),
       ], title="pref_split_layout"),
+      Enum("number_entry_layout", [
+        ("pin", "pref_number_entry_layout_pin"),
+        ("number", "pref_number_entry_layout_number"),
+        ("normal", "pref_number_entry_layout_normal"),
+      ], title="pref_number_entry_title"),
+      Enum("change_method_key_replacement", [
+        ("picker", "pref_change_method_key_replacement_e_picker"),
+        ("prev", "pref_change_method_key_replacement_e_prev"),
+        ("next", "pref_change_method_key_replacement_e_next"),
+      ], default="prev", title="pref_change_method_key_replacement_title"),
     ]),
 
-    Category("pref_category_suggestions", [
-      Bool("suggestions", True, title="pref_suggestions_title",
-           summary="@string/pref_suggestions_summary"),
-      Custom("juloo.keyboard2.prefs.TypingLanguagesPreference",
-             {"android:key": "typing_languages"},
-             title="pref_typing_languages_title"),
-      Bool("next_word_predictions_enabled", False,
-           title="pref_next_word_predictions_title",
-           summary="@string/pref_next_word_predictions_summary"),
-      Bool("learn_word_sequences", False,
-           title="pref_learn_word_sequences_title",
-           summary="@string/pref_learn_word_sequences_summary",
-           dependency="next_word_predictions_enabled"),
-      Bool("user_dictionary_enabled", False,
-           title="pref_user_dictionary_enabled_title",
-           summary="@string/pref_user_dictionary_enabled_summary"),
-      Custom("Preference", {"android:key": "user_dictionary_export"},
-             title="pref_user_dictionary_export"),
-      Custom("Preference", {"android:key": "user_dictionary_import"},
-             title="pref_user_dictionary_import"),
-      Custom("Preference", {"android:key": "blocked_words",
-                            "android:summary": "@string/pref_blocked_words_summary"},
-             title="pref_blocked_words"),
-      Bool("space_bar_auto_complete", False,
-           title="pref_space_bar_auto_complete_title",
-           summary="@string/pref_space_bar_auto_complete_summary"),
-      Bool("suggestions_add_space", True,
-           title="pref_suggestions_add_space_title",
-           summary="@string/pref_suggestions_add_space_summary"),
-      Bool("auto_space_after_punct", True,
-           title="pref_auto_space_after_punct_title",
-           summary="@string/pref_auto_space_after_punct_summary"),
-      Bool("capitalize_suggestions_at_sentence_start", True,
-           title="pref_capitalize_suggestions_at_sentence_start_title",
-           summary="@string/pref_capitalize_suggestions_at_sentence_start_summary"),
-    ]),
-
-    Category("pref_category_typing", [
+    Page("typing", [
       One_of("swipe_dist", [
         ("5", "pref_swipe_dist_e_very_short"),
         ("7.5", "pref_swipe_dist_e_short"),
@@ -107,40 +129,13 @@ def preferences():
           dependency="keyrepeat_enabled"),
       Bool("lock_double_tap", False, title="pref_lock_double_tap_title",
            summary="@string/pref_lock_double_tap_summary"),
-      Enum("physical_keyboard_behavior", [
-        ("hide", "pref_physical_keyboard_behavior_hide"),
-        ("show", "pref_physical_keyboard_behavior_show"),
-      ], title="pref_physical_keyboard_behavior"),
-      Bool("typing_statistics", False, title="pref_typing_statistics_title",
-           summary="@string/pref_typing_statistics_summary"),
-      Custom("Preference", {"android:key": "typing_statistics_show"},
-             title="pref_typing_statistics_show"),
-      Custom("Preference", {"android:key": "typing_statistics_export"},
-             title="pref_typing_statistics_export"),
-      Custom("Preference", {"android:key": "typing_statistics_delete"},
-             title="pref_typing_statistics_delete"),
-    ]),
-
-    Category("pref_category_behavior", [
-      Bool("autocapitalisation", True, title="pref_autocapitalisation_title",
-           summary="@string/pref_autocapitalisation_summary"),
-      Enum("change_method_key_replacement", [
-        ("picker", "pref_change_method_key_replacement_e_picker"),
-        ("prev", "pref_change_method_key_replacement_e_prev"),
-        ("next", "pref_change_method_key_replacement_e_next"),
-      ], default="prev", title="pref_change_method_key_replacement_title"),
       Bool("vibrate_custom", False, title="pref_vibrate_custom"),
       Int("vibrate_duration", 20, 0, 100,
           title="pref_vibrate_duration_title", summary="%sms",
           dependency="vibrate_custom"),
-      Enum("number_entry_layout", [
-        ("pin", "pref_number_entry_layout_pin"),
-        ("number", "pref_number_entry_layout_number"),
-        ("normal", "pref_number_entry_layout_normal"),
-      ], title="pref_number_entry_title"),
     ]),
 
-    Category("pref_category_style", [
+    Page("style", [
       One_of("theme", [
         ("system", "pref_theme_e_system"),
         ("dark", "pref_theme_e_dark"),
@@ -162,61 +157,67 @@ def preferences():
         ("dracula", "pref_theme_e_dracula"),
         ("gradientpurplepink", "pref_theme_e_gradientpurplepink"),
       ], title="pref_theme"),
-      Int("label_brightness", 100, 50, 100,
-          title="pref_label_brightness", summary="%s%%"),
-      Int("keyboard_opacity", 100, 0, 100,
-          title="pref_keyboard_opacity", summary="%s%%"),
-      Int("key_opacity", 100, 0, 100,
-          title="pref_key_opacity", summary="%s%%"),
-      Int("key_activated_opacity", 100, 0, 100,
-          title="pref_key_activated_opacity", summary="%s%%"),
-      Screen("pref_margin_bottom_title", [
-        Int("margin_bottom_portrait", 7, 0, 250,
-            title="pref_portrait", summary="%sdp"),
-        Int("margin_bottom_landscape", 3, 0, 120,
-            title="pref_landscape", summary="%sdp"),
-        Int("margin_bottom_portrait_unfolded", 7, 0, 250,
-            title="pref_portrait_unfolded", summary="%sdp"),
-        Int("margin_bottom_landscape_unfolded", 3, 0, 250,
-            title="pref_landscape_unfolded", summary="%sdp"),
+      Category("pref_category_size", [
+        Screen("pref_keyboard_height_title", [
+          Int("keyboard_height", 35, 10, 100,
+              title="pref_portrait", summary="%s%%"),
+          Int("keyboard_height_landscape", 50, 20, 65,
+              title="pref_landscape", summary="%s%%"),
+          Int("keyboard_height_unfolded", 35, 10, 50,
+              title="pref_portrait_unfolded", summary="%s%%"),
+          Int("keyboard_height_landscape_unfolded", 50, 20, 65,
+              title="pref_landscape_unfolded", summary="%s%%"),
+        ], key="screen_keyboard_height"),
+        Screen("pref_margin_bottom_title", [
+          Int("margin_bottom_portrait", 7, 0, 250,
+              title="pref_portrait", summary="%sdp"),
+          Int("margin_bottom_landscape", 3, 0, 120,
+              title="pref_landscape", summary="%sdp"),
+          Int("margin_bottom_portrait_unfolded", 7, 0, 250,
+              title="pref_portrait_unfolded", summary="%sdp"),
+          Int("margin_bottom_landscape_unfolded", 3, 0, 250,
+              title="pref_landscape_unfolded", summary="%sdp"),
+        ], key="screen_margin_bottom"),
+        Screen("pref_horizontal_margin_title", [
+          Int("horizontal_margin_portrait", 3, 0, 30,
+              title="pref_portrait", summary="%sdp"),
+          Int("horizontal_margin_landscape", 28, 0, 200,
+              title="pref_landscape", summary="%sdp"),
+          Int("horizontal_margin_portrait_unfolded", 3, 0, 30,
+              title="pref_portrait_unfolded", summary="%sdp"),
+          Int("horizontal_margin_landscape_unfolded", 28, 0, 200,
+              title="pref_landscape_unfolded", summary="%sdp"),
+        ], key="screen_horizontal_margin"),
+        Float("key_vertical_margin", 1.5, 0, 5,
+              title="pref_key_vertical_space", summary="%s%%"),
+        Float("key_horizontal_margin", 2, 0, 5,
+              title="pref_key_horizontal_space", summary="%s%%"),
       ]),
-      Screen("pref_keyboard_height_title", [
-        Int("keyboard_height", 35, 10, 100,
-            title="pref_portrait", summary="%s%%"),
-        Int("keyboard_height_landscape", 50, 20, 65,
-            title="pref_landscape", summary="%s%%"),
-        Int("keyboard_height_unfolded", 35, 10, 50,
-            title="pref_portrait_unfolded", summary="%s%%"),
-        Int("keyboard_height_landscape_unfolded", 50, 20, 65,
-            title="pref_landscape_unfolded", summary="%s%%"),
+      Category("pref_category_labels", [
+        Float("character_size", 1.15, 0.75, 1.5,
+              title="pref_character_size_title",
+              summary="@string/pref_character_size_summary"),
+        Int("label_brightness", 100, 50, 100,
+            title="pref_label_brightness", summary="%s%%"),
+        Int("keyboard_opacity", 100, 0, 100,
+            title="pref_keyboard_opacity", summary="%s%%"),
+        Int("key_opacity", 100, 0, 100,
+            title="pref_key_opacity", summary="%s%%"),
+        Int("key_activated_opacity", 100, 0, 100,
+            title="pref_key_activated_opacity", summary="%s%%"),
       ]),
-      Screen("pref_horizontal_margin_title", [
-        Int("horizontal_margin_portrait", 3, 0, 30,
-            title="pref_portrait", summary="%sdp"),
-        Int("horizontal_margin_landscape", 28, 0, 200,
-            title="pref_landscape", summary="%sdp"),
-        Int("horizontal_margin_portrait_unfolded", 3, 0, 30,
-            title="pref_portrait_unfolded", summary="%sdp"),
-        Int("horizontal_margin_landscape_unfolded", 28, 0, 200,
-            title="pref_landscape_unfolded", summary="%sdp"),
-      ]),
-      Float("character_size", 1.15, 0.75, 1.5,
-            title="pref_character_size_title",
-            summary="@string/pref_character_size_summary"),
-      Float("key_vertical_margin", 1.5, 0, 5,
-            title="pref_key_vertical_space", summary="%s%%"),
-      Float("key_horizontal_margin", 2, 0, 5,
-            title="pref_key_horizontal_space", summary="%s%%"),
-      Bool("border_config", False, title="pref_border_config_title"),
-      Int("custom_border_radius", 0, 0, 100,
-          title="pref_corners_radius_title", summary="%s%%",
-          dependency="border_config"),
-      Float("custom_border_line_width", 0, 0, 5,
-            title="pref_border_width_title", summary="%sdp",
+      Category("pref_category_borders", [
+        Bool("border_config", False, title="pref_border_config_title"),
+        Int("custom_border_radius", 0, 0, 100,
+            title="pref_corners_radius_title", summary="%s%%",
             dependency="border_config"),
+        Float("custom_border_line_width", 0, 0, 5,
+              title="pref_border_width_title", summary="%sdp",
+              dependency="border_config"),
+      ]),
     ]),
 
-    Category("pref_category_clipboard", [
+    Page("other", [
       One_of("clipboard_history_duration", [
         ("1", "pref_clipboard_history_duration_1"),
         ("5", "pref_clipboard_history_duration_5"),
@@ -224,6 +225,20 @@ def preferences():
         ("-1", "pref_clipboard_history_duration_stop"),
       ], default="5", type_=TYPE.int_of_string,
          title="pref_clipboard_history_duration"),
+      Enum("physical_keyboard_behavior", [
+        ("hide", "pref_physical_keyboard_behavior_hide"),
+        ("show", "pref_physical_keyboard_behavior_show"),
+      ], title="pref_physical_keyboard_behavior"),
+      Screen("pref_typing_statistics_title", [
+        Bool("typing_statistics", False, title="pref_typing_statistics_title",
+             summary="@string/pref_typing_statistics_summary"),
+        Custom("Preference", {"android:key": "typing_statistics_show"},
+               title="pref_typing_statistics_show"),
+        Custom("Preference", {"android:key": "typing_statistics_export"},
+               title="pref_typing_statistics_export"),
+        Custom("Preference", {"android:key": "typing_statistics_delete"},
+               title="pref_typing_statistics_delete"),
+      ], key="screen_typing_statistics"),
     ]),
   ]
 
@@ -393,8 +408,8 @@ class Enum(One_of):
 class Custom(BasePref): pass
 
 class Group(BasePref):
-    def __init__(self, pref_class, title, children):
-        super().__init__(pref_class, title=title)
+    def __init__(self, pref_class, title, children, **kw):
+        super().__init__(pref_class, title=title, **kw)
         self.children = children
 
     def settings_element(self, parent):
@@ -416,8 +431,19 @@ class Category(Group):
         super().__init__("PreferenceCategory", title, children)
 
 class Screen(Group):
-    def __init__(self, title, children):
-        super().__init__("PreferenceScreen", title, children)
+    """The key is needed to stay on the same screen when the device rotates."""
+
+    def __init__(self, title, children, key, **kw):
+        super().__init__("PreferenceScreen", title, children,
+                         attrs={ "android:key": key }, **kw)
+
+class Page(Screen):
+    """An entry of the main screen, with a summary of what it contains."""
+
+    def __init__(self, name, children):
+        super().__init__("pref_category_" + name, children,
+                         key="screen_" + name,
+                         summary="@string/pref_category_%s_summary" % name)
 
 GENERATED_WARNING = "Generated by scripts/gen_prefs.py, do not edit. Run 'gradle test' to update."
 

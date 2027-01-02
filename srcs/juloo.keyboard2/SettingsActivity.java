@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import juloo.keyboard2.dict.DictionariesActivity;
 import juloo.keyboard2.prefs.TypingLanguagesPreference;
 import juloo.keyboard2.stats.TypingStats;
 import juloo.keyboard2.suggestions.BlockedWordsActivity;
@@ -44,6 +45,15 @@ public class SettingsActivity extends PreferenceActivity
     catch (Exception _e) { fallbackEncrypted(); return; }
     addPreferencesFromResource(R.xml.settings);
     UserDictionary.init(this);
+    findPreference("dictionaries").setOnPreferenceClickListener(
+        new Preference.OnPreferenceClickListener()
+        {
+          @Override public boolean onPreferenceClick(Preference preference)
+          {
+            startActivity(new Intent(SettingsActivity.this, DictionariesActivity.class));
+            return true;
+          }
+        });
     findPreference("blocked_words").setOnPreferenceClickListener(
         new Preference.OnPreferenceClickListener()
         {

@@ -8,7 +8,7 @@
     <string name="pref_portrait_unfolded">In portrait mode unfolded</string>
     <string name="pref_landscape">In landscape mode</string>
     <string name="pref_landscape_unfolded">In landscape mode unfolded</string>
-    <string name="pref_category_layout">Layout</string>
+    <string name="pref_category_layout">Layout &amp; keys</string>
     <string name="pref_label_brightness">Adjust label brightness</string>
     <string name="pref_keyboard_opacity">Adjust keyboard background opacity</string>
     <string name="pref_key_opacity">Adjust key opacity</string>
@@ -33,7 +33,18 @@
     <string name="pref_extra_keys_title">Add keys to the keyboard</string>
     <string name="pref_extra_keys_custom">Add custom keys</string>
     <string name="pref_extra_keys_internal">Select keys to add to the keyboard</string>
-    <string name="pref_category_suggestions">Suggestions</string>
+    <string name="pref_category_suggestions">Suggestions &amp; correction</string>
+    <string name="pref_category_suggestions_summary">Completion, next word, automatic spaces, capitalization</string>
+    <string name="pref_category_languages">Languages &amp; dictionaries</string>
+    <string name="pref_category_languages_summary">Install dictionaries, several languages, personal dictionary, blocked words</string>
+    <string name="pref_category_layout_summary">Layouts, extra keys, number row, NumPad</string>
+    <string name="pref_category_typing_summary">Swiping, long press, key repeat, vibration</string>
+    <string name="pref_category_style_summary">Theme, height, margins, labels, opacity, borders</string>
+    <string name="pref_category_size">Size &amp; margins</string>
+    <string name="pref_category_labels">Labels &amp; opacity</string>
+    <string name="pref_category_borders">Borders</string>
+    <string name="pref_category_other">Other</string>
+    <string name="pref_category_other_summary">Clipboard, physical keyboard, typing statistics</string>
     <string name="pref_suggestions_title">Suggestions</string>
     <string name="pref_suggestions_summary">Enable word completion and spell checking</string>
     <string name="pref_typing_languages_title">Type in several languages</string>
@@ -78,7 +89,7 @@
     <string name="pref_capitalize_suggestions_at_sentence_start_summary">Show capitalized suggestions after . ! ? or at the start of a field</string>
     <string name="pref_suggestions_add_space_title">Automatically add a space</string>
     <string name="pref_suggestions_add_space_summary">Add a space character after the selected word</string>
-    <string name="pref_category_typing">Typing</string>
+    <string name="pref_category_typing">Gestures &amp; typing</string>
     <string name="pref_swipe_dist_title">Swiping distance</string>
     <string name="pref_swipe_dist_summary">Distance of characters in the corners of the keys (%s)</string>
     <string name="pref_long_timeout_title">Long press timeout</string>
@@ -99,7 +110,7 @@
     <string name="pref_number_entry_layout_pin">PIN Entry</string>
     <string name="pref_number_entry_layout_number">Number pane</string>
     <string name="pref_number_entry_layout_normal">Use the main layout</string>
-    <string name="pref_category_style">Style</string>
+    <string name="pref_category_style">Appearance</string>
     <string name="pref_margin_bottom_title">Margin bottom</string>
     <string name="pref_keyboard_height_title">Keyboard height</string>
     <string name="pref_horizontal_margin_title">Horizontal margin</string>
