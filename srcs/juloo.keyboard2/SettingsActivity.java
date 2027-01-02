@@ -117,20 +117,10 @@ public class SettingsActivity extends PreferenceActivity
               DateFormat.SHORT).format(new Date(info.lastUpdateTime))));
     }
     catch (PackageManager.NameNotFoundException _e) {}
-    findPreference("about_source").setOnPreferenceClickListener(
-        new Preference.OnPreferenceClickListener()
-        {
-          @Override public boolean onPreferenceClick(Preference preference)
-          {
-            try
-            {
-              startActivity(new Intent(Intent.ACTION_VIEW,
-                    Uri.parse(getString(R.string.about_source_url))));
-            }
-            catch (ActivityNotFoundException _e) {} // No browser
-            return true;
-          }
-        });
+    setup_link("about_author", R.string.about_author_url);
+    setup_link("about_source", R.string.about_source_url);
+    setup_link("about_donate", R.string.about_donate_url);
+    setup_link("about_original", R.string.about_original_url);
     findPreference("about_licenses").setOnPreferenceClickListener(
         new Preference.OnPreferenceClickListener()
         {
@@ -143,6 +133,23 @@ public class SettingsActivity extends PreferenceActivity
                   + "\n\nAOSP LatinIME\n\n" + read_asset("latinime/NOTICE"))
               .setPositiveButton(android.R.string.ok, null)
               .show();
+            return true;
+          }
+        });
+  }
+
+  private void setup_link(String key, final int url)
+  {
+    findPreference(key).setOnPreferenceClickListener(
+        new Preference.OnPreferenceClickListener()
+        {
+          @Override public boolean onPreferenceClick(Preference preference)
+          {
+            try
+            {
+              startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(getString(url))));
+            }
+            catch (ActivityNotFoundException _e) {} // No browser
             return true;
           }
         });

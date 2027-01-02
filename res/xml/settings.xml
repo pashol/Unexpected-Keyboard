@@ -97,7 +97,10 @@
   </PreferenceScreen>
   <PreferenceScreen android:key="screen_about" android:title="@string/pref_category_about" android:summary="@string/pref_category_about_summary">
     <Preference android:key="about_version" android:title="@string/pref_about_version" />
+    <Preference android:key="about_author" android:summary="pashol" android:title="@string/pref_about_author" />
     <Preference android:key="about_source" android:summary="@string/about_source_url" android:title="@string/pref_about_source" />
+    <Preference android:key="about_donate" android:summary="@string/about_donate_url" android:title="@string/pref_about_donate" />
+    <Preference android:key="about_original" android:summary="@string/pref_about_original_summary" android:title="@string/pref_about_original" />
     <Preference android:key="about_licenses" android:summary="@string/pref_about_licenses_summary" android:title="@string/pref_about_licenses" />
   </PreferenceScreen>
 </PreferenceScreen>

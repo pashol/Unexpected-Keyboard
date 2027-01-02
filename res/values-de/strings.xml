@@ -137,10 +137,14 @@
     <string name="pref_category_other">Weitere</string>
     <string name="pref_category_other_summary">Zwischenablage, physische Tastatur, Tippstatistik</string>
     <string name="pref_category_about">Über</string>
-    <string name="pref_category_about_summary">Version, Quellcode, Lizenzen</string>
+    <string name="pref_category_about_summary">Version, Quellcode, Spenden, Lizenzen</string>
     <string name="pref_about_version">Version</string>
     <string name="pref_about_version_updated">%1$s (%2$d), installiert am %3$s</string>
+    <string name="pref_about_author">Entwickler dieser Version</string>
     <string name="pref_about_source">Quellcode</string>
+    <string name="pref_about_donate">Spenden</string>
+    <string name="pref_about_original">Ursprüngliches Projekt</string>
+    <string name="pref_about_original_summary">Unexpected Keyboard von Jules Aguillon</string>
     <string name="pref_about_licenses">Lizenzen</string>
     <string name="pref_about_licenses_summary">Unexpected Keyboard von Jules Aguillon und Mitwirkenden, GPL-3.0</string>
     <string name="pref_next_word_predictions_title">Nächstes Wort vorschlagen</string>
