@@ -203,7 +203,7 @@ public final class CurrentlyTypedWord
       return;
     int len = _w.length();
     int c = Math.max(len + _w_cursor, 0);
-    boolean removed_delimiter = remove_before == 1 && remove_after == 0
+    boolean removed_delimiter = remove_before > 0 && remove_after == 0
       && c == 0 && _text_before_cursor.length() > 0
       && !is_word_char(Character.codePointBefore(_text_before_cursor,
             _text_before_cursor.length()));

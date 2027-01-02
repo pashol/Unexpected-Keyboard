@@ -1049,8 +1049,29 @@ public final class KeyEventHandler
     else
     {
       record_backspace();
-      send_key_down_up(KeyEvent.KEYCODE_DEL);
+      if (!remove_emoji_sequence())
+        send_key_down_up(KeyEvent.KEYCODE_DEL);
     }
+  }
+
+  /** Remove the emoji before the cursor at once if it's made of several code
+      points. Returns [false] if nothing was removed. */
+  boolean remove_emoji_sequence()
+  {
+    InputConnection conn = _recv.getCurrentInputConnection();
+    if (conn == null || _meta_state != 0 || _move_cursor_force_fallback
+        || _typedword.is_selection_not_empty()
+        // Avoid querying the editor while correcting a word.
+        || (_typedword.get().length() > 0 && _typedword.cursor_relative() == 0))
+      return false;
+    CharSequence before =
+      conn.getTextBeforeCursor(EmojiSequence.MAX_LENGTH, 0);
+    int length = (before == null) ? 0 : EmojiSequence.length_at_end(before);
+    if (length == 0 || !conn.deleteSurroundingText(length, 0))
+      return false;
+    _autocap.event_sent(KeyEvent.KEYCODE_DEL, 0);
+    _typedword.remove_surrounding_text(length, 0);
+    return true;
   }
 
   /** See [set_capture]. */

@@ -147,6 +147,24 @@ public class KeyEventHandlerTest
   }
 
   @Test
+  public void backspace_removes_an_emoji_with_its_skin_tone()
+  {
+    FakeInputConnection connection = new FakeInputConnection("hi👍🏿👍🏿");
+    KeyEventHandler handler = new_handler(connection);
+    handler._typedword._enabled = true;
+    handler._typedword.set_current_word("hi👍🏿👍🏿");
+
+    handler.handle_backspace();
+    assertEquals("hi👍🏿", connection.text());
+    handler.handle_backspace();
+    assertEquals("hi", connection.text());
+    assertEquals("hi", handler._typedword.get());
+    handler.handle_backspace();
+    assertEquals("h", connection.text());
+    assertEquals("h", handler._typedword.get());
+  }
+
+  @Test
   public void backspace_after_tapped_completion_restores_composing_word()
   {
     FakeInputConnection connection = new FakeInputConnection("Informa");
