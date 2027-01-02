@@ -53,6 +53,8 @@ public class TypingBenchmarkTest
     benchmark("en_US", QWERTY, "en.dict");
     sentences("de_CH", "de-CH.dict");
     sentences("en_US", "en.dict");
+    together("de_CH", "de-CH.dict", "de_CH", "en_US", "gsw_CH");
+    together("en_US", "en.dict", "de_CH", "en_US", "gsw_CH");
     examples("de_CH", "de-CH.dict", "nucht", "nivht", "nciht", "aich", "dsnn",
         "wiede", "komm", "arb", "grosswan");
     examples("en_US", "en.dict", "thst", "teh", "wjat", "tomor", "peop");
@@ -166,6 +168,65 @@ public class TypingBenchmarkTest
       line("  %.2f ms on average, %.2f ms at most", time / 1e6 / with.cases, worst / 1e6);
     }
     WordSequences.set_instance(null);
+    engine.close();
+    line("");
+  }
+
+  /** What the space bar does with the beginning of words and with complete words
+      when several languages are typed at the same time. */
+  void together(String name, String pack, String... names) throws Exception
+  {
+    java.util.Map<String, Cdict> dicts = new java.util.TreeMap<String, Cdict>();
+    for (String n : names)
+      dicts.put(n, load(n));
+    Suggestions alone = new_suggestions(dicts.get(name));
+    Suggestions mixed = new_suggestions(dicts.get(name));
+    LatinimeDictionary engine = enable_predictions(alone, pack);
+    mixed.set_prediction_controller(predictions_controller(engine));
+    line("== %s sentences, typed with %s", name, Arrays.toString(names));
+    line("%-22s %6s %8s %8s %8s", "typed with", "cases", "right", "wrong", "shown");
+    for (int letters = 2; letters <= 6; letters++)
+      for (Suggestions s : new Suggestions[] { alone, mixed })
+      {
+        int cases = 0, right = 0, wrong = 0, shown = 0;
+        StringBuilder changed = new StringBuilder();
+        for (String sentence : read_lines(name + ".sentences"))
+        {
+          TypingLanguages languages = new TypingLanguages(dicts, name);
+          if (s == mixed)
+            s.set_languages(languages);
+          String[] words = sentence.split(" ");
+          for (int i = 1; i < words.length; i++)
+          {
+            languages.set_context(Arrays.asList(words).subList(0, i));
+            if (!languages.current().equals(name))
+              continue;
+            // Complete words are typed in the last round.
+            if (letters < 6 && words[i].length() <= Math.max(letters, 3))
+              continue;
+            String typed = (letters == 6) ? words[i] :
+              words[i].substring(0, letters).toLowerCase(Locale.ROOT);
+            s.currently_typed_word(typed, false, Arrays.asList(words).subList(0, i));
+            cases++;
+            if (contains(s.suggestions, words[i])) shown++;
+            if (s.count == 0 || !s.can_replace_typed_word()
+                || s.suggestions[0].equalsIgnoreCase(typed))
+              continue;
+            if (s.suggestions[0].equalsIgnoreCase(words[i])) right++;
+            else
+            {
+              wrong++;
+              if (letters == 6) changed.append(' ').append(typed).append("->").append(s.suggestions[0]);
+            }
+          }
+        }
+        line("%-22s %6d %7.1f%% %7.1f%% %7.1f%%",
+            ((letters == 6) ? "complete" : letters + " letters")
+            + ((s == alone) ? "" : ", together"), cases,
+            100. * right / cases, 100. * wrong / cases, 100. * shown / cases);
+        if (letters == 6)
+          line("changed:%s", changed);
+      }
     engine.close();
     line("");
   }

@@ -313,6 +313,10 @@ public final class Suggestions
     }
     int i = 0;
     String exact_main_dictionary_result = null;
+    // Words that often follow the previous words, in the current language.
+    List<String> in_context = (previous_word == null) ?
+      Collections.<String>emptyList() :
+      longer_words(followers_of(previous_word), word);
     if (dict != null)
     {
       // [word] has no diacritics. Prefer the word as it was typed to not
@@ -350,7 +354,7 @@ public final class Suggestions
           suggestions[i++] = result;
       if (_languages != null)
         exact_main_dictionary_result = add_other_languages(typed_word, word, i,
-            exact_main_dictionary_result, learned_followers(previous_word));
+            exact_main_dictionary_result, in_context);
     }
     else if (previous_word != null)
       for (String result : longer_words(followers_of(previous_word), word))
@@ -379,6 +383,7 @@ public final class Suggestions
     _can_replace_typed_word = _languages == null || dict == null
       || suggestions[0] == null || personal_suggestions[0]
       || suggestions[0].equalsIgnoreCase(typed_word)
+      || in_context.contains(suggestions[0])
       || is_right_language(dict, suggestions[0]);
     boolean capitalize = first_char_upper
       || (sentence_start && _config.capitalize_suggestions_at_sentence_start);
@@ -396,7 +401,7 @@ public final class Suggestions
       depending on how likely the languages are. Returns the new value for
       [exact], the word that was typed as it is in the current dictionary. */
   private String add_other_languages(String typed_word, String word, int count,
-      String exact, List<String> learned)
+      String exact, List<String> in_context)
   {
     Cdict current = _config.current_dictionary;
     List<String> words = new ArrayList<String>();
@@ -404,7 +409,7 @@ public final class Suggestions
     for (int i = 0; i < count; i++)
     {
       words.add(suggestions[i]);
-      scores.add(learned.contains(suggestions[i]) ? Double.MAX_VALUE
+      scores.add(in_context.contains(suggestions[i]) ? Double.MAX_VALUE
           : (double)dictionary_frequency(current, suggestions[i]));
     }
     boolean first_char_upper = Character.isUpperCase(typed_word.codePointAt(0));
