@@ -157,6 +157,10 @@ def preferences():
         ("dracula", "pref_theme_e_dracula"),
         ("gradientpurplepink", "pref_theme_e_gradientpurplepink"),
       ], title="pref_theme"),
+      Enum("emoji_style", [
+        ("noto3d", "pref_emoji_style_e_noto3d"),
+        ("system", "pref_emoji_style_e_system"),
+      ], title="pref_emoji_style"),
       Category("pref_category_size", [
         Screen("pref_keyboard_height_title", [
           Int("keyboard_height", 35, 10, 100,

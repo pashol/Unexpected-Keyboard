@@ -57,6 +57,12 @@ android {
     }
   }
 
+  // Uncompressed fonts are mapped instead of being copied into memory. The emoji
+  // font doesn't compress anyway.
+  androidResources {
+    noCompress += "ttf"
+  }
+
   // The native prediction code calls [android.util.Log].
   testOptions.unitTests.isReturnDefaultValues =
     providers.environmentVariable("TYPING_BENCHMARK_LIB").isPresent

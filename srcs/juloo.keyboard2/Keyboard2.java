@@ -377,6 +377,7 @@ public class Keyboard2 extends InputMethodService
   private void refresh_config()
   {
     int prev_theme = _config.theme;
+    ConfigPrefs.Emoji_style prev_emoji_style = _config.emoji_style;
     _config.refresh(getResources(), _foldStateTracker.isUnfolded(), _dictionaries);
     refresh_current_dictionary();
     BlockedWords.init(this);
@@ -390,6 +391,8 @@ public class Keyboard2 extends InputMethodService
       _clipboard_pane = null;
       setInputView(_keyboard_container_view);
     }
+    if (prev_emoji_style != _config.emoji_style)
+      _emojiPane = null;
     // Set keyboard background opacity
     Drawable bg = _keyboard_container_view.getBackground().mutate();
     bg.setAlpha(_config.keyboardOpacity);

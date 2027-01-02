@@ -30,6 +30,7 @@ public class ConfigPrefs
   public boolean vibrate_custom;
   public int vibrate_duration;
   public String theme;
+  public Emoji_style emoji_style;
   public int keyboard_height;
   public int keyboard_height_landscape;
   public int keyboard_height_unfolded;
@@ -83,6 +84,7 @@ public class ConfigPrefs
     vibrate_custom = prefs.getBoolean("vibrate_custom", false);
     vibrate_duration = prefs.getInt("vibrate_duration", 20);
     theme = prefs.getString("theme", "system");
+    emoji_style = Emoji_style.of_string(prefs.getString("emoji_style", "noto3d"), Emoji_style.Noto3d);
     keyboard_height = prefs.getInt("keyboard_height", 35);
     keyboard_height_landscape = prefs.getInt("keyboard_height_landscape", 50);
     keyboard_height_unfolded = prefs.getInt("keyboard_height_unfolded", 35);
@@ -123,6 +125,22 @@ public class ConfigPrefs
         case "picker": return Picker;
         case "prev": return Prev;
         case "next": return Next;
+        default: return def;
+      }
+    }
+  }
+
+  static enum Emoji_style
+  {
+    Noto3d,
+    System;
+
+    static Emoji_style of_string(String s, Emoji_style def)
+    {
+      switch (s)
+      {
+        case "noto3d": return Noto3d;
+        case "system": return System;
         default: return def;
       }
     }

@@ -137,6 +137,14 @@
     <item>dracula</item>
     <item>gradientpurplepink</item>
   </string-array>
+  <string-array name="pref_emoji_style_entries">
+    <item>@string/pref_emoji_style_e_noto3d</item>
+    <item>@string/pref_emoji_style_e_system</item>
+  </string-array>
+  <string-array name="pref_emoji_style_values">
+    <item>noto3d</item>
+    <item>system</item>
+  </string-array>
   <string-array name="pref_clipboard_history_duration_entries">
     <item>@string/pref_clipboard_history_duration_1</item>
     <item>@string/pref_clipboard_history_duration_5</item>

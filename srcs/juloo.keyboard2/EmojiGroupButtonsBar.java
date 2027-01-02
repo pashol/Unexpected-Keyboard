@@ -1,6 +1,8 @@
 package juloo.keyboard2;
 
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.util.AttributeSet;
 import android.view.ContextThemeWrapper;
 import android.view.MotionEvent;
@@ -11,6 +13,7 @@ import android.widget.LinearLayout.LayoutParams;
 import android.widget.LinearLayout;
 
 public class EmojiGroupButtonsBar extends LinearLayout
+  implements EmojiGridView.GroupListener
 {
   private EmojiGridView _emoji_grid = null;
 
@@ -24,6 +27,25 @@ public class EmojiGroupButtonsBar extends LinearLayout
     {
       Emoji first = Emoji.getEmojisByGroup(i).get(0);
       add_group(i, first.kv().getString());
+    }
+  }
+
+  @Override
+  protected void onAttachedToWindow()
+  {
+    super.onAttachedToWindow();
+    get_emoji_grid().set_group_listener(this);
+  }
+
+  /** Highlight the current group. */
+  @Override
+  public void emoji_group_changed(int group)
+  {
+    for (int i = 0; i < getChildCount(); i++)
+    {
+      View v = getChildAt(i);
+      if (v instanceof EmojiGroupButton)
+        v.setSelected(((EmojiGroupButton)v)._group_id == group);
     }
   }
 
@@ -50,6 +72,7 @@ public class EmojiGroupButtonsBar extends LinearLayout
     public SearchButton(Context context)
     {
       super(new ContextThemeWrapper(context, R.style.emojiTypeButton), null, 0);
+      setTypeface(EmojiFont.get(context, Config.globalConfig()));
       setText("\uD83D\uDD0D");
       setContentDescription(context.getString(R.string.emoji_search_hint));
       setOnClickListener(this);
@@ -66,13 +89,28 @@ public class EmojiGroupButtonsBar extends LinearLayout
   class EmojiGroupButton extends Button implements View.OnTouchListener
   {
     int _group_id;
+    final Paint _selected_paint = new Paint();
 
     public EmojiGroupButton(Context context, int group_id, String symbol)
     {
       super(new ContextThemeWrapper(context, R.style.emojiTypeButton), null, 0);
       _group_id = group_id;
+      setTypeface(EmojiFont.get(context, Config.globalConfig()));
       setText(symbol);
       setOnTouchListener(this);
+    }
+
+    /** Underline the current group. */
+    @Override
+    protected void onDraw(Canvas canvas)
+    {
+      super.onDraw(canvas);
+      if (!isSelected())
+        return;
+      _selected_paint.setColor(getCurrentTextColor());
+      float height = 2 * getResources().getDisplayMetrics().density;
+      canvas.drawRect(0, getHeight() - height, getWidth(), getHeight(),
+          _selected_paint);
     }
 
     public boolean onTouch(View view, MotionEvent event)

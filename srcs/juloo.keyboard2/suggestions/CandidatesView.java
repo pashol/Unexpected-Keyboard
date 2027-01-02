@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import juloo.keyboard2.Config;
+import juloo.keyboard2.EmojiFont;
 import juloo.keyboard2.KeyValue;
 import juloo.keyboard2.Pointers;
 import juloo.keyboard2.R;
@@ -119,6 +120,7 @@ public class CandidatesView extends LinearLayout
       _status_no_dict.setVisibility(View.GONE);
     should_show_dictionary_switch = config.should_show_dictionary_switch;
     set_sizes(config);
+    _item_views[3].setTypeface(EmojiFont.get(getContext(), config));
     refresh_dictionary_switch_button(config.current_dictionary_name);
   }
 

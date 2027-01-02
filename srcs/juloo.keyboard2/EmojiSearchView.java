@@ -2,6 +2,7 @@ package juloo.keyboard2;
 
 import android.content.Context;
 import android.content.res.Resources;
+import android.graphics.Typeface;
 import android.util.AttributeSet;
 import android.view.ContextThemeWrapper;
 import android.view.View;
@@ -27,6 +28,7 @@ public final class EmojiSearchView extends LinearLayout
 
   final StringBuilder _query = new StringBuilder();
   Callback _callback = null;
+  EmojiVariantsPopup _variants_popup = null;
   TextView _query_view;
   HorizontalScrollView _results_scroll;
   ViewGroup _results_view;
@@ -55,6 +57,7 @@ public final class EmojiSearchView extends LinearLayout
   {
     _callback = callback;
     load(getResources());
+    Emoji.init(getResources());
     ViewGroup.LayoutParams p = getLayoutParams();
     p.height = CandidatesView.row_height(config);
     setLayoutParams(p);
@@ -66,6 +69,7 @@ public final class EmojiSearchView extends LinearLayout
   public void stop()
   {
     _callback = null;
+    dismiss_variants();
     setVisibility(View.GONE);
     _results_view.removeAllViews();
   }
@@ -93,18 +97,57 @@ public final class EmojiSearchView extends LinearLayout
       return;
     List<String> results = _search.search(_query.toString(), MAX_RESULTS);
     Context ctx = new ContextThemeWrapper(getContext(), R.style.emojiSearchResult);
-    for (final String emoji : results)
+    Typeface font = EmojiFont.get(getContext(), Config.globalConfig());
+    for (String result : results)
     {
+      final Emoji e = Emoji.getEmojiByString(result);
+      if (e == null)
+        continue;
+      final String emoji = EmojiVariants.preferred(ctx, e).toString();
       TextView v = new TextView(ctx);
+      v.setTypeface(font);
       v.setText(emoji);
       v.setOnClickListener(new View.OnClickListener()
           {
             @Override
             public void onClick(View _v) { pick(emoji); }
           });
+      if (!e.variants().isEmpty())
+        v.setOnLongClickListener(new View.OnLongClickListener()
+            {
+              @Override
+              public boolean onLongClick(View v)
+              {
+                show_variants(v, e);
+                return true;
+              }
+            });
       _results_view.addView(v, new LayoutParams(LayoutParams.WRAP_CONTENT,
             LayoutParams.MATCH_PARENT));
     }
+  }
+
+  void show_variants(View anchor, Emoji base)
+  {
+    dismiss_variants();
+    _variants_popup = new EmojiVariantsPopup((View)getParent(), anchor, base,
+        EmojiVariants.preferred(getContext(), base),
+        new EmojiVariantsPopup.Callback()
+        {
+          @Override
+          public void emoji_variant_picked(Emoji emoji)
+          {
+            EmojiVariants.set_preferred(getContext(), emoji);
+            pick(emoji.toString());
+          }
+        });
+  }
+
+  void dismiss_variants()
+  {
+    if (_variants_popup != null)
+      _variants_popup.dismiss();
+    _variants_popup = null;
   }
 
   void pick(String emoji)

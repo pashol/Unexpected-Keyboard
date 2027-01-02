@@ -229,4 +229,7 @@
     <string name="pref_suggestions_add_space_title">Leerzeichen automatisch hinzufügen</string>
     <string name="pref_suggestions_add_space_summary">Ein Leerzeichen hinter dem ausgewählten Wort einfügen</string>
     <string name="pref_theme_e_gradientpurplepink">Lila-Rosa-Farbverlauf</string>
+    <string name="pref_emoji_style">Emoji-Stil</string>
+    <string name="pref_emoji_style_e_noto3d">Noto 3D</string>
+    <string name="pref_emoji_style_e_system">System</string>
 </resources>
