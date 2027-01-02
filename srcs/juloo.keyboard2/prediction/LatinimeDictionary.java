@@ -15,6 +15,9 @@ public final class LatinimeDictionary implements PredictionEngine
   private static final int FORMAT_VERSION = 202;
   private static final int MAX_WORD_LENGTH = 48;
   private static final int NATIVE_MAX_RESULTS = 18;
+  /** Followers that all have at least this probability are already in order, see
+      [combined_source] in [tools/prediction/build_language_pack.py]. */
+  private static final int ORDERED_PROBABILITY = 240;
   private static final int[] VALIDATION_WORD = { 'a' };
   private static CloseObserver _close_observer;
 
@@ -137,11 +140,17 @@ public final class LatinimeDictionary implements PredictionEngine
     ArrayList<int[]> targets = new ArrayList<int[]>();
     ArrayList<int[]> probabilities = new ArrayList<int[]>();
     BinaryDictionary.followers(_dictionary, code_points(word), targets, probabilities);
+    boolean ordered = true;
     for (int i = 0; i < targets.size(); ++i)
       if (targets.get(i).length > 0)
+      {
+        int probability = probabilities.get(i)[0];
+        ordered = ordered && probability >= ORDERED_PROBABILITY;
         results.add(new PredictionCandidate(
-              new String(targets.get(i), 0, targets.get(i).length), probabilities.get(i)[0]));
-    sort_by_score(results);
+              new String(targets.get(i), 0, targets.get(i).length), probability));
+      }
+    if (!ordered)
+      sort_by_score(results);
     return results;
   }
 

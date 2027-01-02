@@ -29,6 +29,15 @@ if [ ! -e "$lib" ] || [ -n "$(find vendor/latinime/jni -newer "$lib" -type f)" ]
   "${CXX:-c++}" -shared "$out"/obj/*.o -o "$lib"
 fi
 rm -f "$out/report.txt"
+# Set TYPING_BENCHMARK_PACKS to measure other prediction packs.
+if [ -z "${TYPING_BENCHMARK_PACKS:-}" ]; then
+  export TYPING_BENCHMARK_PACKS=$out/packs
+  rm -rf "$out/packs"; mkdir -p "$out/packs"
+  for f in assets/latinime/packs/download/*.dict.gz; do
+    name=$(basename "$f" .gz)
+    gzip -dc "$f" > "$out/packs/${name#*-}"
+  done
+fi
 TYPING_BENCHMARK_LIB=$out \
 TYPING_BENCHMARK_DICTS=$dicts \
 TYPING_BENCHMARK_REPORT=$out/report.txt \

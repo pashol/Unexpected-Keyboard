@@ -92,7 +92,10 @@ public class DictionaryListView extends LinearLayout
       case LOCALES:
       case ALL:
         for (DictView d : _dict_views)
+        {
           d.hide_if_installed(installed);
+          d.refresh_status();
+        }
         break;
     }
   }
@@ -101,21 +104,58 @@ public class DictionaryListView extends LinearLayout
   {
     public final String dict_name;
     public final View view;
+    final int _dict_size;
+    final TextView _status;
+    /** Download the missing predictions of an installed dictionary. */
+    final ImageView _update_button;
 
     public DictView(View view, SupportedDictionaries ds, int dict_index)
     {
       this.view = view;
       dict_name = ds.dict_name(dict_index);
-      float size_mb = ds.size(dict_index) / 1048576.f;
+      _dict_size = ds.size(dict_index);
+      _status = (TextView)view.findViewById(R.id.dictionary_download_size);
+      _update_button =
+        (ImageView)view.findViewById(R.id.dictionary_update_button);
       ((TextView)view.findViewById(R.id.dictionary_download_locale))
         .setText(ds.display_name(dict_index));
-      ((TextView)view.findViewById(R.id.dictionary_download_size))
-        .setText(NumberFormat.getInstance().format(size_mb) + "MB");
       ImageView button =
         (ImageView)view.findViewById(R.id.dictionary_download_button);
-      button.setImageResource((_content == Content.INSTALLED) ?
+      boolean installed = _content == Content.INSTALLED;
+      button.setImageResource(installed ?
           R.drawable.ic_delete : R.drawable.ic_download);
+      button.setContentDescription(getContext().getString(installed ?
+            R.string.dictionaries_delete : R.string.dictionaries_download));
       button.setOnClickListener(this);
+      _update_button.setOnClickListener(new View.OnClickListener()
+          {
+            public void onClick(View v) { get_activity().download(dict_name); }
+          });
+      refresh_status();
+    }
+
+    /** Show the size of the download or what can be done. */
+    void refresh_status()
+    {
+      DictionariesActivity activity = get_activity();
+      PredictionPacks.Status predictions = activity._predictions.status(dict_name);
+      boolean pending = activity.is_pending(dict_name);
+      boolean can_update = !pending && _content == Content.INSTALLED
+        && (predictions == PredictionPacks.Status.MISSING
+            || predictions == PredictionPacks.Status.OUTDATED);
+      _update_button.setVisibility(can_update ? View.VISIBLE : View.GONE);
+      if (pending)
+        _status.setText(R.string.dictionaries_downloading);
+      else if (can_update)
+        _status.setText(predictions == PredictionPacks.Status.OUTDATED ?
+            R.string.predictions_update : R.string.predictions_download);
+      else
+      {
+        int size = _dict_size + ((_content == Content.INSTALLED) ? 0 :
+            activity._predictions.missing_size(dict_name));
+        _status.setText(
+            NumberFormat.getInstance().format(size / 1048576.f) + "MB");
+      }
     }
 
     public void hide_if_installed(Set<String> installed)

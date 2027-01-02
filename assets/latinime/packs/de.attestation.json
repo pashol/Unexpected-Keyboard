@@ -1,11 +1,11 @@
 {
-  "acquisition_lock_sha256": "56c4f1be98c43fef7204570fd58d573ddec4ceaaed70cdb84efc764464b9e926",
-  "combined_source_sha256": "f71f5aee1881655d8c12fda95d2692d962c62028cc466c22e7cb6719696f9464",
+  "acquisition_lock_sha256": "ad3f2bc50a217349629ec7f997ffdcdaa4f0532551c7802be8a6e752e0b74918",
+  "combined_source_sha256": "8b42c147a92103818b3c3fa570e270cd671227f18a7b85697f6d10ed91e9c132",
   "compiler": {
     "aosp_revision": "8081a1d8572f78488900438a6eaaec232b882bbf",
     "builder": {
       "path": "build_language_pack.py",
-      "sha256": "e9ca9e1ff7a386d29657f2ab455e035abcb1d02a195a228d642cadacb8a3872b"
+      "sha256": "878b0841e6e03f8c317f3a2b560b253e777ae764f18770553efa56cd6bdcb86a"
     },
     "input_sha256": "f09a90dd1a5edf379a9a732507f5d9552640107bb3500d3c7001d95b18010430",
     "jdk": {
@@ -14,38 +14,47 @@
     }
   },
   "final_assets": {
-    "dictionary_sha256": "e94c9906dd90ac91d70edda2e720c8da7a9f4170106d7c5c27df1442ace1007a",
-    "manifest_sha256": "5bfcd848d5a42669abd8840ae73b86a7802d1d2023f6f3fe0fbb5f0c580779db"
+    "dictionary_sha256": "82031c9c5374088faea147fb88c696c0f5275e0dd2bef4de654e86fc66048691",
+    "manifest_sha256": "ee8a8338de7ed6995a318f8559e54aecfc3945aeb1056714829bdec69d962743"
   },
   "format_version": 1,
   "generated_inputs": {
     "ngrams": {
-      "sha256": "fd70278f090da814bb17c09ed26d02f7dceed297e7ad569a59201628cc70acc5"
+      "sha256": "f1903c9225af9179fcc9544e90bf9572f42cb823cf069bb2b77f1833f7d16361"
     },
     "words": {
-      "sha256": "0d232cb6df567f64e8c2522001706789888314a3a013d709c3a6eb320de431a7"
+      "sha256": "0a13fa48021b68b01fabcd63370af4649d98ab118dd360b380082e3bbedff21b"
     }
   },
   "importer_reports": {
-    "generation_manifest_sha256": "98b67c63832b66482fec1204da2cf39721d8c282b0e2b835d5bf9932eefeafc3",
-    "generation_report_sha256": "ee2982929c1932ef002db0b194ddea9955e0c403c916f28d672982d614a76ec4"
+    "generation_manifest_sha256": "0d43a1117d14c540ab6b2e3505509cceb3191453489faa5734a9455c3679a8d8",
+    "generation_report_sha256": "e88e2c5ff775210a067b336ad424e10873c459a3170187a740ce00c18f185966"
   },
   "locale": "de",
   "source_provenance": {
+    "deu_sentences.tsv.bz2": {
+      "license": "CC BY 2.0 FR",
+      "shard": "deu_sentences.tsv.bz2",
+      "source_sha256": "dc56c411041fed2d56e3e98e203818da32906f76e1bb102c7236acc1bcd2c294",
+      "type": "external_corpus",
+      "url": "https://downloads.tatoeba.org/exports/per_language/",
+      "version": "export downloaded on 2027-01-02"
+    },
     "main_de.combined": {
       "license": "CC BY 4.0",
-      "source_sha256": "56c4f1be98c43fef7204570fd58d573ddec4ceaaed70cdb84efc764464b9e926",
+      "shard": "main_de.combined",
+      "source_sha256": "873f0c90e104c574609d8da6a938e4a7c951d53e20cddc1b66301d4d37752b6d",
       "type": "external_corpus",
       "url": "https://codeberg.org/Helium314/aosp-dictionaries",
       "version": "69afafc3887d189515fa0be8b4585b91df80b92d"
     },
     "ngram_tsv": {
       "path": "de.ngrams.tsv",
-      "sha256": "fd70278f090da814bb17c09ed26d02f7dceed297e7ad569a59201628cc70acc5"
+      "sha256": "f1903c9225af9179fcc9544e90bf9572f42cb823cf069bb2b77f1833f7d16361"
     },
     "word_frequency_tsv": {
       "path": "de.words.tsv",
-      "sha256": "0d232cb6df567f64e8c2522001706789888314a3a013d709c3a6eb320de431a7"
+      "sha256": "0a13fa48021b68b01fabcd63370af4649d98ab118dd360b380082e3bbedff21b"
     }
   }
 }

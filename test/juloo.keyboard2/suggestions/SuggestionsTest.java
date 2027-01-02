@@ -540,6 +540,39 @@ public class SuggestionsTest
           Arrays.asList("Möglichkeit", "Stadt", "morgen", "mo"), "Mo"));
   }
 
+  /** Followers of one and of two words. */
+  static PredictionEngine followers_engine()
+  {
+    final java.util.Map<String, String> followers = new java.util.HashMap<String, String>();
+    followers.put("wie geht", "es");
+    followers.put("geht", "nicht es");
+    return new RecordingEngine("weiter")
+    {
+      @Override public java.util.List<PredictionCandidate> followers(String word)
+      {
+        java.util.List<PredictionCandidate> results =
+          new java.util.ArrayList<PredictionCandidate>();
+        if (followers.containsKey(word))
+          for (String f : followers.get(word).split(" "))
+            results.add(new PredictionCandidate(f, 0));
+        return results;
+      }
+    };
+  }
+
+  @Test
+  public void predictions_use_the_two_previous_words()
+  {
+    Suggestions s = enabled_suggestions(followers_engine());
+    s.currently_typed_word("", false, Arrays.asList("Wie", "geht"));
+    assertEquals(Arrays.asList("es", "nicht", "weiter"), Arrays.asList(s.suggestions));
+    // The result for the previous word alone is not reused.
+    s.currently_typed_word("", false, Arrays.asList("das", "geht"));
+    assertEquals(Arrays.asList("nicht", "es", "weiter"), Arrays.asList(s.suggestions));
+    s.currently_typed_word("", false, Arrays.asList("geht"));
+    assertEquals(Arrays.asList("nicht", "es", "weiter"), Arrays.asList(s.suggestions));
+  }
+
   @Test
   public void frequent_corrections_come_before_rare_completions()
   {

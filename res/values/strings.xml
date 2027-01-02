@@ -67,7 +67,7 @@
     <string name="pref_typing_languages_not_installed">Install at least two dictionaries first</string>
     <string name="pref_typing_languages_too_many">Choose at most %d languages</string>
     <string name="pref_next_word_predictions_title">Next-word predictions</string>
-    <string name="pref_next_word_predictions_summary">Suggest the next word and use the previous word to improve suggestions, offline on your device</string>
+    <string name="pref_next_word_predictions_summary">Suggest the next word and use the previous words to improve suggestions, offline on your device. The data is downloaded with the dictionaries in English and German.</string>
     <string name="pref_learn_word_sequences_title">Learn from what you type</string>
     <string name="pref_learn_word_sequences_summary">Remember which words you use together. This never leaves your device and is not backed up. Turn off to delete what was learned.</string>
     <string name="pref_typing_statistics_title">Typing statistics</string>
@@ -234,6 +234,12 @@
     <string name="dictionaries_available">Available dictionaries. Tap one to download it:</string>
     <string name="dictionaries_download_success">Dictionary installed</string>
     <string name="dictionaries_download_failed">Download failed</string>
+    <string name="dictionaries_downloading">Downloading…</string>
+    <string name="dictionaries_download">Download</string>
+    <string name="dictionaries_delete">Delete</string>
+    <string name="predictions_download">Load predictions</string>
+    <string name="predictions_update">Update predictions</string>
+    <string name="predictions_download_failed">Could not download the next-word predictions</string>
     <string name="dictionaries_import_button">Import dictionary file</string>
     <string name="dictionaries_import_success">Dictionary imported</string>
     <string name="dictionaries_import_failed">Import failed: Not a valid dictionary</string>

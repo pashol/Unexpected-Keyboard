@@ -7,24 +7,30 @@
           {
             "name": "main_de.combined",
             "sha256": "873f0c90e104c574609d8da6a938e4a7c951d53e20cddc1b66301d4d37752b6d"
+          },
+          {
+            "name": "deu_sentences.tsv.bz2",
+            "sha256": "dc56c411041fed2d56e3e98e203818da32906f76e1bb102c7236acc1bcd2c294"
           }
         ],
         "state": "locked",
         "url": "https://codeberg.org/Helium314/aosp-dictionaries",
         "version": "69afafc3887d189515fa0be8b4585b91df80b92d"
       },
-      "asset_license": "CC BY 4.0",
+      "asset_license": "CC BY 4.0, CC BY 2.0 FR",
       "attestation": "de.attestation.json",
-      "attestation_sha256": "44fbe384581a9818a1d8832724dc67ff8f1930637a89251196658865109f4f98",
+      "attestation_sha256": "30dea60ee88d06b54e3fb935d07396e7e1ed162be4e7618b221338f87f3e6299",
       "attribution": "ATTRIBUTION.de.md",
       "development_supported": false,
       "dictionary": "de.dict",
+      "download": "download/82031c9c5374088f-de.dict.gz",
+      "download_size": 3197441,
       "locale": "de",
       "manifest": "de.json",
       "ngram_tsv": "sources/de.ngrams.tsv",
-      "output_sha256": "e94c9906dd90ac91d70edda2e720c8da7a9f4170106d7c5c27df1442ace1007a",
+      "output_sha256": "82031c9c5374088faea147fb88c696c0f5275e0dd2bef4de654e86fc66048691",
       "provenance": "sources/de.provenance.json",
-      "source_sha256": "56c4f1be98c43fef7204570fd58d573ddec4ceaaed70cdb84efc764464b9e926",
+      "source_sha256": "ad3f2bc50a217349629ec7f997ffdcdaa4f0532551c7802be8a6e752e0b74918",
       "state": "ready",
       "word_frequency_tsv": "sources/de.words.tsv"
     },
@@ -36,6 +42,10 @@
             "sha256": "873f0c90e104c574609d8da6a938e4a7c951d53e20cddc1b66301d4d37752b6d"
           },
           {
+            "name": "deu_sentences.tsv.bz2",
+            "sha256": "dc56c411041fed2d56e3e98e203818da32906f76e1bb102c7236acc1bcd2c294"
+          },
+          {
             "name": "openboard_de_CH_wordlist.combined.gz",
             "sha256": "58841f047644ef8472378271de08d30ad80fa08f1902991159db7dc2018a0398"
           }
@@ -44,18 +54,20 @@
         "url": "https://codeberg.org/Helium314/aosp-dictionaries",
         "version": "69afafc3887d189515fa0be8b4585b91df80b92d"
       },
-      "asset_license": "CC BY 4.0, Apache-2.0, and CC BY-SA 4.0 (openthesaurus Helvetismen)",
+      "asset_license": "CC BY 4.0, CC BY 2.0 FR, Apache-2.0, CC BY-SA 4.0 (openthesaurus Helvetismen)",
       "attestation": "de-CH.attestation.json",
-      "attestation_sha256": "13865497afaebe694d5bac34dda110fd6739248cf0f34fd70757ffc6f2dd7529",
+      "attestation_sha256": "c021e9a2110db60abf53b5106090650ff12072e3810e017bd10b6e932eb2205e",
       "attribution": "ATTRIBUTION.de-CH.md",
       "development_supported": false,
       "dictionary": "de-CH.dict",
+      "download": "download/5547f47e0d96b343-de-CH.dict.gz",
+      "download_size": 3583109,
       "locale": "de-CH",
       "manifest": "de-CH.json",
       "ngram_tsv": "sources/de-CH.ngrams.tsv",
-      "output_sha256": "0ac237badc26aa49589a2d84a290aa356e15a8443cac385202c36b418b57c85f",
+      "output_sha256": "5547f47e0d96b3435096bd97dac3cccab024785c089a8cf00cc8a80bade009c3",
       "provenance": "sources/de-CH.provenance.json",
-      "source_sha256": "51207bf68f87b004879d31fb63691029612acf0bff713ded77c3731f386cf432",
+      "source_sha256": "92baf6aa233d6375168d249de285be220f05085f05745e9c81a894c06c3c338e",
       "state": "ready",
       "word_frequency_tsv": "sources/de-CH.words.tsv"
     },
@@ -65,24 +77,30 @@
           {
             "name": "main_en_US.combined",
             "sha256": "466c2eb4737fa1a9453e5f4a33337db8dd703f75012b70c2534490fd189c9487"
+          },
+          {
+            "name": "eng_sentences.tsv.bz2",
+            "sha256": "97eeb4cdb9ea60c4c90501fbf50b39896e2effa99bf44690da876e5b74f83ebf"
           }
         ],
         "state": "locked",
         "url": "https://codeberg.org/Helium314/aosp-dictionaries",
         "version": "69afafc3887d189515fa0be8b4585b91df80b92d"
       },
-      "asset_license": "CC BY 4.0",
+      "asset_license": "CC BY 4.0, CC BY 2.0 FR",
       "attestation": "en.attestation.json",
-      "attestation_sha256": "ea2cd0c172cc2a030a6867922f486b51f625d646565d034ea3e3ad5c0b8e1c02",
+      "attestation_sha256": "ce8d622203e3df39f7babc500a3d14758528927496828d846d35f4327d5710fe",
       "attribution": "ATTRIBUTION.en.md",
       "development_supported": false,
       "dictionary": "en.dict",
+      "download": "download/e8a04f819a00126e-en.dict.gz",
+      "download_size": 3201357,
       "locale": "en",
       "manifest": "en.json",
       "ngram_tsv": "sources/en.ngrams.tsv",
-      "output_sha256": "e9a7b8041d2b2a3a6e3db5d3ef540c8a0b73d53bdb39f3039123b934a782878e",
+      "output_sha256": "e8a04f819a00126e691916accd70cc18b08fb402b9e992eed0cf9e4ae6bfa64f",
       "provenance": "sources/en.provenance.json",
-      "source_sha256": "e77b39b52c4147f1ad8ad9d0da13fee3c2ef7aae9f9da0f0f220dbf53d0ccfa5",
+      "source_sha256": "022235755af409663758b16e389ad69e2e65368714bd321d1917bb6a1e05b88d",
       "state": "ready",
       "word_frequency_tsv": "sources/en.words.tsv"
     },
@@ -104,6 +122,8 @@
       "attribution": "ATTRIBUTION.gsw.md",
       "development_supported": false,
       "dictionary": "gsw.dict",
+      "download": "download/e2abb3175f8856e4-gsw.dict.gz",
+      "download_size": 66898,
       "locale": "gsw",
       "manifest": "gsw.json",
       "ngram_tsv": "sources/gsw.ngrams.tsv",

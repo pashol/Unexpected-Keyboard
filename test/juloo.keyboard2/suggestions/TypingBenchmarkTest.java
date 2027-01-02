@@ -409,7 +409,7 @@ public class TypingBenchmarkTest
     if (pack == null)
       return null;
     LatinimeDictionary engine = LatinimeDictionary.open(
-        new File("assets/latinime/packs", pack));
+        new File(System.getenv("TYPING_BENCHMARK_PACKS"), pack));
     s.set_prediction_controller(predictions_controller(engine));
     return engine;
   }

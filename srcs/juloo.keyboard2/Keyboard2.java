@@ -444,24 +444,28 @@ public class Keyboard2 extends InputMethodService
     final String lang = prediction_language(info);
     if (lang == null)
       return;
-    if (_prediction_files.containsKey(lang))
+    File known_file = _prediction_files.get(lang);
+    // Packs are removed when they are updated or uninstalled.
+    if (known_file != null && known_file.isFile())
     {
       set_prediction_controller(open_prediction_controller(lang));
       return;
     }
-    // Installing the dictionary is slow, don't delay the keyboard.
+    // Finding the pack is slow, don't delay the keyboard.
     final AssetManager assets = getAssets();
-    final File directory = new File(getFilesDir(), "prediction");
+    final File directory = ProductionPredictionPack.directory(this);
     _prediction_executor.execute(() -> {
       final File file;
       try
       {
         ProductionPredictionPack pack = ProductionPredictionPack.load(assets, lang);
-        file = (pack == null) ? null : pack.install(assets, directory);
+        file = (pack == null) ? null : pack.find_installed(directory);
       }
       // A missing or invalid optional pack leaves this input session on legacy
       // behavior.
       catch (IOException | RuntimeException e) { return; }
+      if (file == null) // Language not supported or not downloaded
+        return;
       _handler.post(() -> {
         _prediction_files.put(lang, file);
         // Ignore if the editor or the language changed in the meantime.
@@ -476,8 +480,6 @@ public class Keyboard2 extends InputMethodService
   private PredictionEngineController open_prediction_controller(String lang)
   {
     File file = _prediction_files.get(lang);
-    if (file == null) // Language not supported
-      return null;
     try
     {
       return new PredictionEngineController(true, LatinimeDictionary.open(file),
@@ -485,7 +487,7 @@ public class Keyboard2 extends InputMethodService
     }
     catch (IOException | RuntimeException e)
     {
-      // Install it again next time.
+      // It can be downloaded again.
       _prediction_files.remove(lang);
       file.delete();
       return null;

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -59,6 +60,8 @@ public final class Suggestions
   boolean _enabled;
   private PredictionEngineController _prediction_controller;
   private int _request_generation;
+  /** The word before the previous word or [null]. */
+  private String _before_previous_word = null;
   /** Result of [predicted_followers] for [_followers_word]. */
   private String _followers_word = null;
   private KeyboardData _keyboard = null;
@@ -173,8 +176,11 @@ public final class Suggestions
       return;
     }
     // The end of the previous sentence says nothing about the current word.
-    String previous_word = (sentence_start || preceding_words.isEmpty()) ? null :
-      preceding_words.get(preceding_words.size() - 1);
+    int preceding = preceding_words.size();
+    String previous_word = (sentence_start || preceding == 0) ? null :
+      preceding_words.get(preceding - 1);
+    _before_previous_word = (previous_word == null || preceding < 2) ? null :
+      preceding_words.get(preceding - 2);
     if (word.length() == 0 && !preceding_words.isEmpty()
         && (_prediction_controller != null || word_sequences() != null))
     {
@@ -245,8 +251,13 @@ public final class Suggestions
     WordSequences sequences = word_sequences();
     Set<String> blocked = blocked_words();
     List<PredictionCandidate> allowed = new ArrayList<PredictionCandidate>();
+    List<String> followers = (previous_word == null) ?
+      Collections.<String>emptyList() : predicted_followers(previous_word);
+    for (String w : followers)
+      if (!blocked.contains(w))
+        allowed.add(new PredictionCandidate(w, 0));
     for (PredictionCandidate c : predictions)
-      if (!blocked.contains(c.text()))
+      if (!blocked.contains(c.text()) && !followers.contains(c.text()))
         allowed.add(c);
     predictions = allowed;
     if (sequences == null || previous_word == null)
@@ -626,20 +637,30 @@ public final class Suggestions
     return results;
   }
 
-  /** The previous word might be capitalized because it started a sentence. */
+  /** The words that follow the two previous words come first. A word might be
+      capitalized because it started a sentence. */
   private List<String> predicted_followers(String previous_word)
   {
     if (_prediction_controller == null)
       return Collections.<String>emptyList();
-    if (previous_word.equals(_followers_word))
+    String before = _before_previous_word;
+    String context = (before == null) ? previous_word : before + " " + previous_word;
+    if (context.equals(_followers_word))
       return _followers;
-    List<String> followers = new ArrayList<String>();
-    for (String variant : new String[] { previous_word,
-      alternate_first_character(previous_word) })
-      for (PredictionCandidate c : _prediction_controller.followers(variant))
-        if (!followers.contains(c.text()))
-          followers.add(c.text());
-    _followers_word = previous_word;
+    List<String> contexts = new ArrayList<String>();
+    if (before != null)
+    {
+      contexts.add(context);
+      contexts.add(alternate_first_character(before) + " " + previous_word);
+    }
+    contexts.add(previous_word);
+    contexts.add(alternate_first_character(previous_word));
+    Set<String> unique = new LinkedHashSet<String>();
+    for (String c : contexts)
+      for (PredictionCandidate f : _prediction_controller.followers(c))
+        unique.add(f.text());
+    List<String> followers = new ArrayList<String>(unique);
+    _followers_word = context;
     _followers = followers;
     return followers;
   }

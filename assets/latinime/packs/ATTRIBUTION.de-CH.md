@@ -6,6 +6,11 @@ compiled by Helium314/aosp-dictionaries
 Collection contributors, licensed under Creative Commons Attribution 4.0
 International (https://creativecommons.org/licenses/by/4.0/).
 
+Word sequences: example sentences in German from Tatoeba (https://tatoeba.org),
+by the Tatoeba contributors, licensed under Creative Commons Attribution 2.0
+France (https://creativecommons.org/licenses/by/2.0/fr/). Changes: only counts
+of which words follow each other are used, the most frequent are kept.
+
 Swiss overlay: OpenBoard v1.4.5 `de_wordlist.combined.gz`
 (https://github.com/openboard-team/openboard/tree/v1.4.5), licensed under
 Apache-2.0; the added Helvetismen originate from openthesaurus.de "Schweizer

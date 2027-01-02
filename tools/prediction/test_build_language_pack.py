@@ -1,3 +1,4 @@
+import gzip
 import hashlib
 import io
 import json
@@ -59,6 +60,17 @@ class BuildLanguagePackTest(unittest.TestCase):
                 "word=z'Morge,f=7\n"
                 "bigram=Chäs,f=9\n",
                 build_language_pack.combined_source("gsw", words, ngrams),
+            )
+
+    def test_ranked_followers_are_written_in_order_with_the_same_frequency(self):
+        with tempfile.TemporaryDirectory() as directory:
+            words = pathlib.Path(directory) / "words.tsv"
+            ngrams = pathlib.Path(directory) / "ngrams.tsv"
+            words.write_text("a\t9\nb\t8\nc\t7\n", encoding="utf-8")
+            ngrams.write_text("a\tb\t254\na\tc\t255\n", encoding="utf-8")
+            self.assertIn(
+                "word=a,f=9\nbigram=c,f=255\nbigram=b,f=255\nword=b",
+                build_language_pack.combined_source("en", words, ngrams, True),
             )
 
     def test_combined_source_resolves_an_imported_current_generation_pair(self):
@@ -397,7 +409,8 @@ class BuildLanguagePackTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temporary_directory:
             directory = pathlib.Path(temporary_directory)
-            for name in ("gsw.dict", "gsw.json", "ATTRIBUTION.gsw.md", pack["attestation"]):
+            (directory / "download").mkdir()
+            for name in (pack["download"], "gsw.json", "ATTRIBUTION.gsw.md", pack["attestation"]):
                 (directory / name).write_bytes((registry_path.parent / name).read_bytes())
             forged = {**pack, "dictionary": "gsw.dict", "manifest": "gsw.json",
                       "attribution": "ATTRIBUTION.gsw.md"}
@@ -413,6 +426,23 @@ class BuildLanguagePackTest(unittest.TestCase):
 
             with self.assertRaisesRegex(ValueError, "generated input"):
                 build_language_pack.load_language_packs(directory / "language_packs.json")
+
+    def test_download_is_named_after_its_content_and_has_the_declared_size(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            directory = pathlib.Path(temporary_directory).resolve()
+            (directory / "download").mkdir()
+            name = "download/" + "a" * 16 + "-en.dict.gz"
+            (directory / name).write_bytes(gzip.compress(b"abc"))
+            pack = {"dictionary": "en.dict", "output_sha256": "a" * 64, "download": name,
+                    "download_size": (directory / name).stat().st_size}
+
+            path = build_language_pack.validate_download(pack, directory)
+            self.assertEqual(hashlib.sha256(b"abc").hexdigest(),
+                             build_language_pack.dictionary_sha256(path))
+            with self.assertRaisesRegex(ValueError, "download_size"):
+                build_language_pack.validate_download({**pack, "download_size": 1}, directory)
+            with self.assertRaisesRegex(ValueError, "must be named"):
+                build_language_pack.validate_download({**pack, "output_sha256": "b" * 64}, directory)
 
     def test_committed_gsw_attestation_matches_available_promotion_generation(self):
         promotion = pathlib.Path("/tmp/opencode/gsw-production-promotion")
@@ -739,9 +769,9 @@ class BuildLanguagePackTest(unittest.TestCase):
         self.assertEqual(["de", "de-CH", "en", "gsw"], [pack["locale"] for pack in build_language_pack.load_language_packs(registry_path)])
         self.assertEqual(["de", "de-CH", "en", "gsw"], [pack["locale"] for pack in registry["packs"]])
         asset_licenses = {
-            "de": "CC BY 4.0",
-            "de-CH": "CC BY 4.0, Apache-2.0, and CC BY-SA 4.0 (openthesaurus Helvetismen)",
-            "en": "CC BY 4.0",
+            "de": "CC BY 4.0, CC BY 2.0 FR",
+            "de-CH": "CC BY 4.0, CC BY 2.0 FR, Apache-2.0, CC BY-SA 4.0 (openthesaurus Helvetismen)",
+            "en": "CC BY 4.0, CC BY 2.0 FR",
             "gsw": "CC BY-NC-SA 4.0",
         }
         for pack, source_url, source_version, state in zip(registry["packs"], (
@@ -971,6 +1001,9 @@ class BuildLanguagePackTest(unittest.TestCase):
         swiss = (directory / "ATTRIBUTION.de-CH.md").read_text(encoding="utf-8")
         gsw = (directory / "ATTRIBUTION.gsw.md").read_text(encoding="utf-8")
 
+        for attribution in (english, german, swiss):
+            self.assertIn("https://tatoeba.org", attribution)
+            self.assertIn("https://creativecommons.org/licenses/by/2.0/fr/", attribution)
         for attribution in (english, german):
             self.assertIn("Leipzig Corpora Collection", attribution)
             self.assertIn("Helium314/aosp-dictionaries", attribution)

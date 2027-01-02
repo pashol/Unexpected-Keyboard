@@ -1,11 +1,11 @@
 {
-  "acquisition_lock_sha256": "51207bf68f87b004879d31fb63691029612acf0bff713ded77c3731f386cf432",
-  "combined_source_sha256": "64416f560d6b4a76deb1a6aab62098d3a987ab9543b8b8749ee66bbcf33b9024",
+  "acquisition_lock_sha256": "92baf6aa233d6375168d249de285be220f05085f05745e9c81a894c06c3c338e",
+  "combined_source_sha256": "27a699c10082d8f43e32de90133b9808d31a3a2fd09025616331dfd9d1349342",
   "compiler": {
     "aosp_revision": "8081a1d8572f78488900438a6eaaec232b882bbf",
     "builder": {
       "path": "build_language_pack.py",
-      "sha256": "e9ca9e1ff7a386d29657f2ab455e035abcb1d02a195a228d642cadacb8a3872b"
+      "sha256": "878b0841e6e03f8c317f3a2b560b253e777ae764f18770553efa56cd6bdcb86a"
     },
     "input_sha256": "f09a90dd1a5edf379a9a732507f5d9552640107bb3500d3c7001d95b18010430",
     "jdk": {
@@ -14,24 +14,32 @@
     }
   },
   "final_assets": {
-    "dictionary_sha256": "0ac237badc26aa49589a2d84a290aa356e15a8443cac385202c36b418b57c85f",
-    "manifest_sha256": "7b6003563aab2cbd31b027c2e6b723a228f5970c9b11a6c6f33accf8f00b6886"
+    "dictionary_sha256": "5547f47e0d96b3435096bd97dac3cccab024785c089a8cf00cc8a80bade009c3",
+    "manifest_sha256": "00337239d2b892c0cbcd3168095bae44028a6e2a425a26e80947322f52dab9f8"
   },
   "format_version": 1,
   "generated_inputs": {
     "ngrams": {
-      "sha256": "2f2f2011d8746bf1b1e7d6ed471eeae3ab14c87afd8d8944be7e7150bfc44f55"
+      "sha256": "8139147f8efbe75d9cd9990c6ca2a3107d7419d09d5143feea2a107539c6e45a"
     },
     "words": {
-      "sha256": "a9b2e2d7381c773f26baad98cc346b3e0360e9fe1c27bfa4ffb9b2652755c6c6"
+      "sha256": "b797580fa87c897e943437c3d5e963f1a7227f2d3041aaacb889aa62fcad5bb8"
     }
   },
   "importer_reports": {
-    "generation_manifest_sha256": "8490e431fbe4247807cd3263601964eb9517d493cd242279aac4e3e5f34ce330",
-    "generation_report_sha256": "01fc689b130e756917e9662b0c13789b2cf7c6a003c7d994ed7e8aadafb40faf"
+    "generation_manifest_sha256": "4a1df6083f33ff6ff3bf9ff3f459dde099be96898cdc9ed3a2ec3b3035ffa216",
+    "generation_report_sha256": "d2b3e95c3eda19d3ab66996c63e17f6488c66913d940b6151aec9b7beabf9d31"
   },
   "locale": "de-CH",
   "source_provenance": {
+    "deu_sentences.tsv.bz2": {
+      "license": "CC BY 2.0 FR",
+      "shard": "deu_sentences.tsv.bz2",
+      "source_sha256": "dc56c411041fed2d56e3e98e203818da32906f76e1bb102c7236acc1bcd2c294",
+      "type": "external_corpus",
+      "url": "https://downloads.tatoeba.org/exports/per_language/",
+      "version": "export downloaded on 2027-01-02"
+    },
     "main_de.combined": {
       "license": "CC BY 4.0",
       "shard": "main_de.combined",
@@ -42,7 +50,7 @@
     },
     "ngram_tsv": {
       "path": "de-CH.ngrams.tsv",
-      "sha256": "2f2f2011d8746bf1b1e7d6ed471eeae3ab14c87afd8d8944be7e7150bfc44f55"
+      "sha256": "8139147f8efbe75d9cd9990c6ca2a3107d7419d09d5143feea2a107539c6e45a"
     },
     "openboard_de_CH_wordlist.combined.gz": {
       "license": "Apache-2.0",
@@ -54,7 +62,7 @@
     },
     "word_frequency_tsv": {
       "path": "de-CH.words.tsv",
-      "sha256": "a9b2e2d7381c773f26baad98cc346b3e0360e9fe1c27bfa4ffb9b2652755c6c6"
+      "sha256": "b797580fa87c897e943437c3d5e963f1a7227f2d3041aaacb889aa62fcad5bb8"
     }
   }
 }

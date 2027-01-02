@@ -9,6 +9,7 @@ import sqlite3
 
 from tools.prediction import import_archimob
 from tools.prediction import import_google_books_ngrams
+from tools.prediction import sentences
 
 
 MAX_INPUT_BYTES = 64 * 1024 * 1024
@@ -170,6 +171,41 @@ def select_ngrams(words, bigrams, minimum_count, top_targets):
     return selected, capped, below
 
 
+def rank_followers(words, bigrams, after_one, after_two, one_word_targets, two_word_targets):
+    """Order the followers of each context, the most likely first.
+
+    The followers seen in sentences come first, then those of the word list.
+    Two-word contexts are entries made of both words separated by a space.
+    Returns n-grams whose frequency decreases with the rank, and these contexts.
+    """
+    listed = {}
+    for (context, target), frequency in bigrams.items():
+        listed.setdefault(context, []).append((-words[target], -frequency, target))
+    results = {}
+    contexts = set()
+
+    def add(context, targets):
+        for rank, target in enumerate(dict.fromkeys(targets)):
+            results[(context, target)] = max(255 - rank, 1)
+
+    for context in sorted(set(listed) | set(after_one)):
+        targets = sentences.ranked(after_one.get(context, {}), 2, one_word_targets)
+        add(context, targets + [t for _, _, t in sorted(listed.get(context, []))])
+    for context in sorted(after_two):
+        targets = sentences.ranked(after_two[context], 3, two_word_targets)
+        if targets:
+            contexts.add(context)
+            add(context, targets)
+    return results, contexts
+
+
+def prune_words(words, bigrams, minimum_frequency, keep=()):
+    """Drop the rare words that are in no n-gram and not in ``keep``."""
+    used = {word for edge in bigrams for word in edge}
+    return {word: frequency for word, frequency in words.items()
+            if frequency >= minimum_frequency or word in used or word in keep}
+
+
 def _sha256_file(path):
     digest = hashlib.sha256()
     with path.open("rb") as source:
@@ -214,6 +250,16 @@ def main(argv=None):
                         type=import_archimob._positive_integer)
     parser.add_argument("--top-targets", required=True,
                         type=import_archimob._positive_integer)
+    parser.add_argument("--sentences", type=pathlib.Path,
+                        help="Tatoeba export, the followers it contains are ranked first")
+    parser.add_argument("--sentences-sha256")
+    parser.add_argument("--one-word-targets", default=64,
+                        type=import_archimob._positive_integer)
+    parser.add_argument("--two-word-targets", default=4,
+                        type=import_archimob._positive_integer)
+    parser.add_argument("--minimum-word-frequency", default=1,
+                        type=import_archimob._positive_integer,
+                        help="drop the rarer words unless they are in a n-gram")
     arguments = parser.parse_args(argv)
 
     maps = []
@@ -231,6 +277,11 @@ def main(argv=None):
     elif arguments.overlay_sha256 is not None:
         parser.error("--overlay-sha256 requires --overlay")
 
+    if (arguments.sentences is None) != (arguments.sentences_sha256 is None):
+        parser.error("--sentences and --sentences-sha256 must be used together")
+    if arguments.sentences is not None:
+        _validate_hex(arguments.sentences_sha256, "--sentences-sha256")
+
     import_google_books_ngrams.validate_paths(
         arguments.input, arguments.words_output, arguments.ngrams_output
     )
@@ -240,6 +291,8 @@ def main(argv=None):
     sources = {arguments.input.resolve()}
     if arguments.overlay is not None:
         sources.add(arguments.overlay.resolve())
+    if arguments.sentences is not None:
+        sources.add(arguments.sentences.resolve())
     outputs = {
         arguments.words_output.resolve(),
         arguments.ngrams_output.resolve(),
@@ -286,10 +339,28 @@ def main(argv=None):
     words, bigrams, overlay_report = merge_overlay(
         words, bigrams, overlay_words, overlay_bigrams)
     report.update(overlay_report)
-    report["accepted_words_final"] = len(words)
 
     bigrams, capped, below = select_ngrams(
         words, bigrams, arguments.minimum_count, arguments.top_targets)
+    contexts = set()
+    if arguments.sentences is not None:
+        if _sha256_file(arguments.sentences) != arguments.sentences_sha256:
+            raise ValueError("source SHA-256 does not match --sentences-sha256")
+        text = sentences.read_sentences(arguments.sentences)
+        for old, new in maps:
+            text = (line.replace(old, new) for line in text)
+        after_one, after_two = sentences.count_followers(text, words)
+        bigrams, contexts = rank_followers(
+            words, bigrams, after_one, after_two,
+            arguments.one_word_targets, arguments.two_word_targets)
+        report["sentences_sha256"] = arguments.sentences_sha256
+        report["one_word_targets"] = arguments.one_word_targets
+        report["two_word_targets"] = arguments.two_word_targets
+        report["two_word_contexts"] = len(contexts)
+    words = prune_words(words, bigrams, arguments.minimum_word_frequency, overlay_words)
+    words.update((context, 1) for context in contexts)
+    report["minimum_word_frequency"] = arguments.minimum_word_frequency
+    report["accepted_words_final"] = len(words)
     report["capped_target_bigrams"] = capped
     report["below_minimum_count_bigrams"] = below
     report["accepted_bigrams"] = len(bigrams)

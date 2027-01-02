@@ -29,7 +29,7 @@ preserves dialect variants such as `nöd`, `nid`, and `ned`, umlauts, apostrophe
 casing.
 
 The checked-in English and Swiss German packs under `test/fixtures` are tiny test
-fixtures. `assets/latinime/packs/gsw.dict` is a reviewed production artifact;
+fixtures. the `gsw` pack in `assets/latinime/packs` is a reviewed production artifact;
 its archive, import report, and TSV generation stay outside Git. Rebuild it by
 following `sources/archimob.md`, using the locked outer archive SHA-256, the
 immutable import report receipt, `--minimum-count 2 --top-targets 8`, Java
@@ -37,7 +37,17 @@ immutable import report receipt, `--minimum-count 2 --top-targets 8`, Java
 TSV pointers and provenance beside a temporary registry copy, then copy only
 the verified `.dict` and `.json` into the pack directory.
 
-The `en`, `de`, and `de-CH` packs are rebuilt the same way from `sources/aosp-dictionaries.md` using `import_aosp_combined.py` (Leipzig-derived CC BY 4.0 wordlists; `de-CH` adds the OpenBoard Swiss overlay with `ß->ss` mapping and a two-shard acquisition lock), promoting the verified dictionaries, manifests, and attestations together.
+The `en`, `de`, and `de-CH` packs are rebuilt with `rebuild_production_packs.py`, see
+`sources/aosp-dictionaries.md`. They combine the frequencies of Leipzig-derived word
+lists with the followers counted in the example sentences of Tatoeba:
+
+- Followers are ordered by rank, the builder writes them with `--ranked`.
+- The followers of two words are stored as those of an entry with a space, for
+  example `wie geht`.
+- Words of the lowest frequencies are dropped unless they are in a sequence. The app
+  only uses the packs to rank suggestions, the dictionaries still have these words.
+
+Measure the result with `tools/typing_benchmark.sh`.
 
 The committed `assets/latinime/packs/gsw.attestation.json` is the promotion
 receipt. Its registry-bound hash ties the acquired archive lock, importer

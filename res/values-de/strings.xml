@@ -148,7 +148,7 @@
     <string name="pref_about_licenses">Lizenzen</string>
     <string name="pref_about_licenses_summary">Unexpected Keyboard von Jules Aguillon und Mitwirkenden, GPL-3.0</string>
     <string name="pref_next_word_predictions_title">Nächstes Wort vorschlagen</string>
-    <string name="pref_next_word_predictions_summary">Das nächste Wort vorschlagen und Vorschläge anhand des vorherigen Worts verbessern, offline auf dem Gerät</string>
+    <string name="pref_next_word_predictions_summary">Das nächste Wort vorschlagen und Vorschläge anhand der vorherigen Wörter verbessern, offline auf dem Gerät. Die Daten werden auf Deutsch und Englisch mit den Wörterbüchern heruntergeladen.</string>
     <string name="pref_learn_word_sequences_title">Aus dem Getippten lernen</string>
     <string name="pref_learn_word_sequences_summary">Merkt sich, welche Wörter zusammen verwendet werden. Diese Daten verlassen das Gerät nie und werden nicht gesichert. Ausschalten löscht das Gelernte.</string>
     <string name="pref_typing_statistics_title">Tippstatistik</string>
@@ -234,6 +234,12 @@
     <string name="pref_split_layout_wide">Bei breiten Bildschirmen</string>
     <string name="pref_split_layout">Geteiltes Layout</string>
     <string name="dictionaries_download_failed">Download fehlgeschlagen: Bitte Internetzugriff erlauben</string>
+    <string name="dictionaries_downloading">Wird geladen…</string>
+    <string name="dictionaries_download">Herunterladen</string>
+    <string name="dictionaries_delete">Löschen</string>
+    <string name="predictions_download">Vorhersage laden</string>
+    <string name="predictions_update">Vorhersage aktualisieren</string>
+    <string name="predictions_download_failed">Wortvorhersage konnte nicht geladen werden</string>
     <string name="pref_theme_e_dracula">Dracula</string>
     <string name="dictionary_switcher_title">Sprache ändern</string>
     <string name="pref_suggestions_add_space_title">Leerzeichen automatisch hinzufügen</string>

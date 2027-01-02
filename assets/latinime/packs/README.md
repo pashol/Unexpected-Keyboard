@@ -1,5 +1,11 @@
 # LatinIME Language Packs
 
+The dictionaries are not in the APK. They are compressed in `download`, from where
+the app fetches them when the dictionary of the language is installed. Pushing to
+`master` publishes them. The names contain the beginning of the SHA-256 hash of the
+decompressed file, which the app verifies. Keep the files used by the last release
+when publishing new ones, otherwise it can no longer download them.
+
 `packs` contains ready release artifacts and `source_pending` declarations.
 `load_language_packs` validates both states, then returns only ready dictionaries
 whose manifest, output hash, acquisition lock, external-corpus provenance, and

@@ -56,7 +56,7 @@ class ReleasePackagingTest(unittest.TestCase):
             packs = directory / "packs"
             shutil.copytree(ROOT / "assets" / "latinime" / "packs", packs)
             output = directory / "output"
-            output.hardlink_to(packs / "gsw.dict")
+            output.hardlink_to(packs / "gsw.json")
 
             result = subprocess.run(
                 [sys.executable, "-m", "tools.prediction.copy_production_language_packs",
@@ -114,10 +114,7 @@ class ReleasePackagingTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         generated = ROOT / "build" / "generated-assets" / "latinime" / "packs"
         self.assertTrue((generated / "language_packs.json").is_file())
-        self.assertEqual(
-            (ROOT / "assets" / "latinime" / "packs" / "gsw.dict").read_bytes(),
-            (generated / "gsw.dict").read_bytes(),
-        )
+        self.assertEqual([], list(generated.rglob("*.dict*")))
         self.assertEqual(
             (ROOT / "assets" / "latinime" / "packs" / "gsw.json").read_bytes(),
             (generated / "gsw.json").read_bytes(),
@@ -126,7 +123,7 @@ class ReleasePackagingTest(unittest.TestCase):
         self.assertTrue((generated / "gsw.attestation.json").is_file())
         self.assertFalse((generated / "sources").exists())
 
-    def test_debug_apk_contains_gsw_dictionary_manifest_and_attribution(self):
+    def test_debug_apk_contains_gsw_manifest_and_attribution_but_no_downloaded_dictionary(self):
         environment = os.environ | {
             "JAVA_HOME": "/usr/lib/jvm/java-17-openjdk-amd64",
             "PATH": "/usr/lib/jvm/java-17-openjdk-amd64/bin:" + os.environ["PATH"],
@@ -144,12 +141,13 @@ class ReleasePackagingTest(unittest.TestCase):
         apk = ROOT / "build" / "outputs" / "apk" / "debug" / "Unexpected-Keyboard-debug.apk"
         with zipfile.ZipFile(apk) as archive:
             for name in (
-                "assets/latinime/packs/gsw.dict",
                 "assets/latinime/packs/gsw.json",
                 "assets/latinime/packs/ATTRIBUTION.gsw.md",
                 "assets/latinime/packs/language_packs.json",
             ):
                 self.assertIn(name, archive.namelist())
+            self.assertFalse([name for name in archive.namelist()
+                              if name.startswith("assets/latinime/packs/") and ".dict" in name])
 
     def test_release_environment_precedes_release_packaging_tasks(self):
         environment = os.environ | {

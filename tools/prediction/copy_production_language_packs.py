@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Package reviewed ready language packs without their source inputs."""
+"""Package reviewed ready language packs without their source inputs.
+
+Dictionaries that the app downloads are not packaged.
+"""
 
 import argparse
 import pathlib
@@ -7,6 +10,11 @@ import shutil
 import tempfile
 
 from tools.prediction.build_language_pack import load_language_packs
+
+
+def packaged_fields(pack):
+    fields = ("manifest", "attribution", "attestation")
+    return fields if "download" in pack else ("dictionary",) + fields
 
 
 def copy_packs(registry, output):
@@ -21,7 +29,7 @@ def copy_packs(registry, output):
     inputs = [registry]
     for pack in packs:
         inputs.extend((source_directory / pack[field]).resolve()
-                      for field in ("dictionary", "manifest", "attribution", "attestation"))
+                      for field in packaged_fields(pack))
     if output in inputs:
         raise ValueError("output must not alias an input file")
     if output.exists() and any(output.samefile(path) for path in inputs):
@@ -34,7 +42,7 @@ def copy_packs(registry, output):
     try:
         shutil.copyfile(registry, staging / registry.name)
         for pack in packs:
-            for field in ("dictionary", "manifest", "attribution", "attestation"):
+            for field in packaged_fields(pack):
                 shutil.copyfile(source_directory / pack[field], staging / pack[field])
         if backup.exists():
             raise ValueError("output backup path already exists")

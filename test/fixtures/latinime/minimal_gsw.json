@@ -4,7 +4,7 @@
     "aosp_revision": "8081a1d8572f78488900438a6eaaec232b882bbf",
     "builder": {
       "path": "build_language_pack.py",
-      "sha256": "c272fe560c8b47421ae6f806c692c89b87b1e4052963155d080ba63820753fec"
+      "sha256": "878b0841e6e03f8c317f3a2b560b253e777ae764f18770553efa56cd6bdcb86a"
     },
     "input_sha256": "f09a90dd1a5edf379a9a732507f5d9552640107bb3500d3c7001d95b18010430",
     "jdk": {

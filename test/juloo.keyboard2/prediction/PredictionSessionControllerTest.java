@@ -62,10 +62,10 @@ public class PredictionSessionControllerTest
   public void production_registry_selects_swiss_german_without_a_german_fallback() throws IOException
   {
     String registry = "{\"format_version\":202,\"packs\":["
-      + "{\"dictionary\":\"de.dict\",\"locale\":\"de\",\"manifest\":\"de.json\",\"state\":\"ready\"},"
-      + "{\"dictionary\":\"de-CH.dict\",\"locale\":\"de-CH\",\"manifest\":\"de-CH.json\",\"state\":\"ready\"},"
-      + "{\"dictionary\":\"gsw.dict\",\"locale\":\"gsw\",\"manifest\":\"gsw.json\",\"state\":\"ready\"},"
-      + "{\"dictionary\":\"gsw-CH.dict\",\"locale\":\"gsw-CH\",\"manifest\":\"gsw-CH.json\",\"state\":\"ready\"}]}";
+      + "{\"dictionary\":\"de.dict\",\"download\":\"download/0123456789abcdef-de.dict.gz\",\"download_size\":5,\"locale\":\"de\",\"manifest\":\"de.json\",\"state\":\"ready\"},"
+      + "{\"dictionary\":\"de-CH.dict\",\"download\":\"download/0123456789abcdef-de-CH.dict.gz\",\"download_size\":5,\"locale\":\"de-CH\",\"manifest\":\"de-CH.json\",\"state\":\"ready\"},"
+      + "{\"dictionary\":\"gsw.dict\",\"download\":\"download/0123456789abcdef-gsw.dict.gz\",\"download_size\":5,\"locale\":\"gsw\",\"manifest\":\"gsw.json\",\"state\":\"ready\"},"
+      + "{\"dictionary\":\"gsw-CH.dict\",\"download\":\"download/0123456789abcdef-gsw-CH.dict.gz\",\"download_size\":5,\"locale\":\"gsw-CH\",\"manifest\":\"gsw-CH.json\",\"state\":\"ready\"}]}";
 
     assertEquals("gsw-CH.dict", ProductionPredictionPack.select(registry, "gsw-CH").dictionary_asset());
     assertEquals("gsw.dict", ProductionPredictionPack.select(registry, "gsw").dictionary_asset());
@@ -78,7 +78,7 @@ public class PredictionSessionControllerTest
   {
     String nested = "{\"format_version\":202,\"packs\":[{\"dictionary\":{\"asset\":\"gsw.dict\"},"
       + "\"locale\":\"gsw\",\"manifest\":\"gsw.json\",\"state\":\"ready\"}]}";
-    String traversal = "{\"format_version\":202,\"packs\":[{\"dictionary\":\"../gsw.dict\","
+    String traversal = "{\"format_version\":202,\"packs\":[{\"dictionary\":\"../gsw.dict\",\"download\":\"download/0123456789abcdef-gsw.dict.gz\","
       + "\"locale\":\"gsw\",\"manifest\":\"gsw.json\",\"state\":\"ready\"}]}";
     String unexpected_top_level = "{\"packs\":[],\"dictionary\":\"gsw.dict\"}";
 
@@ -90,7 +90,7 @@ public class PredictionSessionControllerTest
   @Test public void production_manifest_rejects_nested_or_unexpected_fields() throws IOException
   {
     ProductionPredictionPack pack = ProductionPredictionPack.select(
-        "{\"format_version\":202,\"packs\":[{\"dictionary\":\"gsw.dict\","
+        "{\"format_version\":202,\"packs\":[{\"dictionary\":\"gsw.dict\",\"download\":\"download/0123456789abcdef-gsw.dict.gz\",\"download_size\":5,"
         + "\"locale\":\"gsw\",\"manifest\":\"gsw.json\",\"state\":\"ready\"}]}", "gsw");
     String valid = "{\"combined_source_sha256\":\"a\",\"compiler\":{},\"format_version\":202,"
         + "\"locale\":\"gsw\",\"output_sha256\":\"" + sixty_four_zeros() + "\","
@@ -110,6 +110,33 @@ public class PredictionSessionControllerTest
       fail("Registry must be rejected");
     }
     catch (IOException expected) {}
+  }
+
+  @Test
+  public void an_older_pack_is_used_until_it_is_updated() throws Exception
+  {
+    String sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"; // "abc"
+    ProductionPredictionPack pack = ProductionPredictionPack.with_manifest(
+        ProductionPredictionPack.select("{\"format_version\":202,\"packs\":["
+          + "{\"dictionary\":\"de.dict\",\"download\":\"download/0123456789abcdef-de.dict.gz\","
+          + "\"download_size\":5,\"locale\":\"de\",\"manifest\":\"de.json\",\"state\":\"ready\"}]}", "de-AT"),
+        "{\"combined_source_sha256\":\"a\",\"compiler\":{},\"format_version\":202,"
+        + "\"locale\":\"de\",\"output_sha256\":\"" + sha256 + "\","
+        + "\"sources\":{},\"timestamp\":\"1970-01-01T00:00:00Z\"}");
+    assertEquals(5, pack.download_size());
+    File dir = java.nio.file.Files.createTempDirectory("packs").toFile();
+    assertNull(pack.find_installed(new File(dir, "missing")));
+    File old = ProductionPredictionPack.installed_file(dir, "de.dict", sixty_four_zeros());
+    File other = ProductionPredictionPack.installed_file(dir, "de-CH.dict", sixty_four_zeros());
+    assertTrue(old.createNewFile() && other.createNewFile());
+    assertEquals(old, pack.find_installed(dir));
+    assertFalse(pack.is_up_to_date(dir));
+    pack.install(new ByteArrayInputStream("abc".getBytes("UTF-8")), dir);
+    assertTrue(pack.is_up_to_date(dir));
+    assertFalse(old.exists());
+    pack.uninstall(dir);
+    assertNull(pack.find_installed(dir));
+    assertTrue(other.exists());
   }
 
   @Test

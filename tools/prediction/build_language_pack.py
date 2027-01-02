@@ -2,6 +2,7 @@
 """Build a reproducible format-202 LatinIME test dictionary without Soong."""
 
 import argparse
+import gzip
 import hashlib
 import json
 import os
@@ -194,6 +195,32 @@ def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def dictionary_sha256(path):
+    """Hash of the dictionary, which is compressed if it is downloaded by the app."""
+    data = path.read_bytes()
+    if path.suffix == ".gz":
+        try:
+            data = gzip.decompress(data)
+        except (OSError, EOFError) as error:
+            raise ValueError("language pack download is not a valid gzip file") from error
+    return hashlib.sha256(data).hexdigest()
+
+
+def validate_download(pack, registry_directory):
+    """Return the path to the file that the app downloads.
+
+    Its name contains the hash, so that older versions of the app find the file
+    they expect.
+    """
+    expected = "download/" + pack["output_sha256"][:16] + "-" + pack["dictionary"] + ".gz"
+    if pack["download"] != expected:
+        raise ValueError("language pack download must be named " + expected)
+    path = registry_file_path(registry_directory, pack["download"], "download")
+    if not path.is_file() or path.stat().st_size != pack.get("download_size"):
+        raise ValueError("language pack download_size does not match the file")
+    return path
+
+
 def normalize_word(locale, word):
     # Swiss German is intentionally only Unicode-normalized, never dialect-normalized.
     return unicodedata.normalize("NFC", word)
@@ -215,7 +242,13 @@ def tsv_rows(path, columns):
     return rows
 
 
-def combined_source(locale, word_frequency_tsv, ngram_tsv):
+def combined_source(locale, word_frequency_tsv, ngram_tsv, ranked=False):
+    """If ``ranked``, the n-gram frequencies only give the order of the followers.
+
+    The format has 16 levels relative to the frequency of the target, which isn't
+    enough to order them. The app keeps the order of the file if all the followers
+    have the highest level.
+    """
     word_frequency_tsv, ngram_tsv = resolve_tsv_inputs(word_frequency_tsv, ngram_tsv)
     words = {}
     for fields, frequency in tsv_rows(word_frequency_tsv, 2):
@@ -233,7 +266,11 @@ def combined_source(locale, word_frequency_tsv, ngram_tsv):
         targets_by_context.setdefault(context, []).append((target, frequency))
     for word in sorted(words):
         lines.append("word=" + word + ",f=" + str(words[word]))
-        for target, frequency in targets_by_context.get(word, []):
+        targets = targets_by_context.get(word, [])
+        if ranked:
+            targets = [(target, 255) for target, _ in
+                       sorted(targets, key=lambda item: (-item[1], item[0]))]
+        for target, frequency in targets:
             lines.append("bigram=" + target + ",f=" + str(frequency))
     return "\n".join(lines) + "\n"
 
@@ -461,7 +498,7 @@ def validate_ready_pack_attestation(pack, dictionary, manifest_path, manifest, a
     if attestation["source_provenance"] != manifest.get("sources"):
         raise ValueError("ready pack attestation source provenance does not match its manifest")
     final_assets = attestation["final_assets"]
-    if not isinstance(final_assets, dict) or final_assets.get("dictionary_sha256") != sha256(dictionary) or final_assets.get("manifest_sha256") != sha256(manifest_path):
+    if not isinstance(final_assets, dict) or final_assets.get("dictionary_sha256") != dictionary_sha256(dictionary) or final_assets.get("manifest_sha256") != sha256(manifest_path):
         raise ValueError("ready pack attestation final assets do not match checked-in assets")
     generated = attestation["generated_inputs"]
     sources = manifest.get("sources")
@@ -576,6 +613,8 @@ def load_language_packs(registry_path, development_only=False):
                 raise ValueError("language pack registry attribution file must exist")
             continue
         dictionary = registry_file_path(registry_directory, pack["dictionary"], "dictionary")
+        if "download" in pack:
+            dictionary = validate_download(pack, registry_directory)
         manifest_path = registry_file_path(registry_directory, pack["manifest"], "manifest")
         attribution = registry_file_path(registry_directory, pack["attribution"], "attribution")
         attestation = None if fixture_only else registry_file_path(
@@ -593,7 +632,7 @@ def load_language_packs(registry_path, development_only=False):
             raise ValueError("language pack manifest must be JSON") from error
         if manifest.get("locale") != pack.get("locale") or manifest.get("output_sha256") != pack.get("output_sha256"):
             raise ValueError("language pack registry entry does not match its manifest")
-        if sha256(dictionary) != pack.get("output_sha256"):
+        if dictionary_sha256(dictionary) != pack.get("output_sha256"):
             raise ValueError("language pack registry output hash does not match its dictionary")
         if not fixture_only:
             validate_ready_pack_assets(pack, manifest, attribution.read_text(encoding="utf-8"))
@@ -658,6 +697,8 @@ def main():
     parser.add_argument("--provenance", required=True, type=pathlib.Path)
     parser.add_argument("--registry", required=True, type=pathlib.Path)
     parser.add_argument("--combined-output", type=pathlib.Path)
+    parser.add_argument("--ranked", action="store_true",
+                        help="the n-gram frequencies are ranks, see combined_source")
     parser.add_argument("--output", required=True, type=pathlib.Path)
     parser.add_argument("--manifest", required=True, type=pathlib.Path)
     args = parser.parse_args()
@@ -712,7 +753,8 @@ def main():
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.manifest.parent.mkdir(parents=True, exist_ok=True)
     input_path.parent.mkdir(parents=True, exist_ok=True)
-    input_path.write_text(combined_source(args.locale, word_frequency_tsv, ngram_tsv), encoding="utf-8")
+    input_path.write_text(combined_source(
+        args.locale, word_frequency_tsv, ngram_tsv, args.ranked), encoding="utf-8")
     build(verified_checkout(args.source), input_path, args.output, args.manifest, metadata)
 
 

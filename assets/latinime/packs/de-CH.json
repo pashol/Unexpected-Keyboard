@@ -1,10 +1,10 @@
 {
-  "combined_source_sha256": "64416f560d6b4a76deb1a6aab62098d3a987ab9543b8b8749ee66bbcf33b9024",
+  "combined_source_sha256": "27a699c10082d8f43e32de90133b9808d31a3a2fd09025616331dfd9d1349342",
   "compiler": {
     "aosp_revision": "8081a1d8572f78488900438a6eaaec232b882bbf",
     "builder": {
       "path": "build_language_pack.py",
-      "sha256": "e9ca9e1ff7a386d29657f2ab455e035abcb1d02a195a228d642cadacb8a3872b"
+      "sha256": "878b0841e6e03f8c317f3a2b560b253e777ae764f18770553efa56cd6bdcb86a"
     },
     "input_sha256": "f09a90dd1a5edf379a9a732507f5d9552640107bb3500d3c7001d95b18010430",
     "jdk": {
@@ -14,8 +14,16 @@
   },
   "format_version": 202,
   "locale": "de-CH",
-  "output_sha256": "0ac237badc26aa49589a2d84a290aa356e15a8443cac385202c36b418b57c85f",
+  "output_sha256": "5547f47e0d96b3435096bd97dac3cccab024785c089a8cf00cc8a80bade009c3",
   "sources": {
+    "deu_sentences.tsv.bz2": {
+      "license": "CC BY 2.0 FR",
+      "shard": "deu_sentences.tsv.bz2",
+      "source_sha256": "dc56c411041fed2d56e3e98e203818da32906f76e1bb102c7236acc1bcd2c294",
+      "type": "external_corpus",
+      "url": "https://downloads.tatoeba.org/exports/per_language/",
+      "version": "export downloaded on 2027-01-02"
+    },
     "main_de.combined": {
       "license": "CC BY 4.0",
       "shard": "main_de.combined",
@@ -26,7 +34,7 @@
     },
     "ngram_tsv": {
       "path": "de-CH.ngrams.tsv",
-      "sha256": "2f2f2011d8746bf1b1e7d6ed471eeae3ab14c87afd8d8944be7e7150bfc44f55"
+      "sha256": "8139147f8efbe75d9cd9990c6ca2a3107d7419d09d5143feea2a107539c6e45a"
     },
     "openboard_de_CH_wordlist.combined.gz": {
       "license": "Apache-2.0",
@@ -38,7 +46,7 @@
     },
     "word_frequency_tsv": {
       "path": "de-CH.words.tsv",
-      "sha256": "a9b2e2d7381c773f26baad98cc346b3e0360e9fe1c27bfa4ffb9b2652755c6c6"
+      "sha256": "b797580fa87c897e943437c3d5e963f1a7227f2d3041aaacb889aa62fcad5bb8"
     }
   },
   "timestamp": "1970-01-01T00:00:00Z"

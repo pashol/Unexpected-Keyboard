@@ -6,6 +6,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Toast;
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
 import java.net.URLConnection;
@@ -23,6 +24,7 @@ public class DictionariesActivity extends Activity
   static final int IMPORT_FILE_REQUEST = 1;
 
   Dictionaries _dictionaries;
+  PredictionPacks _predictions;
   /** Dictionaries being downloaded. */
   Set<String> _pending = new HashSet<String>();
   DictionaryListView _list_installed;
@@ -34,6 +36,7 @@ public class DictionariesActivity extends Activity
   {
     super.onCreate(savedInstanceState);
     _dictionaries = Dictionaries.instance(this);
+    _predictions = new PredictionPacks(this);
     setContentView(R.layout.dictionaries_activity);
     _list_installed =
       (DictionaryListView)findViewById(R.id.dictionaries_list_installed);
@@ -51,7 +54,10 @@ public class DictionariesActivity extends Activity
   void toggle_installed(String dict_name)
   {
     if (_dictionaries.get_installed().contains(dict_name))
+    {
       _dictionaries.uninstall(dict_name);
+      _predictions.uninstall(dict_name, _dictionaries.get_installed());
+    }
     else
       download(dict_name);
     refresh_lists();
@@ -65,39 +71,47 @@ public class DictionariesActivity extends Activity
     _list_all.refresh(installed);
   }
 
-  /** Download and install a dictionary, unless it is already in progress. */
+  boolean is_pending(String dict_name) { return _pending.contains(dict_name); }
+
+  /** Download and install a dictionary and the predictions for its language,
+      unless it is already in progress. Skip what is already installed. */
   void download(String dict_name)
   {
     if (!_pending.add(dict_name))
       return;
+    refresh_lists();
+    final boolean dict_missing = !_dictionaries.get_installed().contains(dict_name);
+    final boolean predictions_missing = _predictions.missing_size(dict_name) > 0;
     (new Thread()
      {
        public void run()
        {
+         Exception error = null;
+         int failure = R.string.dictionaries_download_failed;
          try
          {
-           byte[] data = download_dictionary(dict_name);
-           runOnUiThread(() -> finish_download(dict_name, data, null));
+           if (dict_missing)
+           {
+             byte[] data = download_dictionary(dict_name);
+             runOnUiThread(() -> install_downloaded(dict_name, data));
+           }
+           // The dictionary is useful without the predictions.
+           failure = R.string.predictions_download_failed;
+           if (predictions_missing)
+             download_predictions(dict_name);
          }
-         catch (Exception e)
-         {
-           runOnUiThread(() -> finish_download(dict_name, null, e));
-         }
+         catch (Exception e) { error = e; }
+         final Exception error_ = error;
+         final int failure_ = failure;
+         runOnUiThread(() -> finish_download(dict_name, error_, failure_));
        }
      }).start();
   }
 
-  void finish_download(String dict_name, byte[] data, Exception error)
+  void install_downloaded(String dict_name, byte[] data)
   {
-    _pending.remove(dict_name);
-    try
-    {
-      if (error != null)
-        throw error;
-      _dictionaries.install(dict_name, data);
-      post_toast(getString(R.string.dictionaries_download_success));
-    }
-    catch (Exception e)
+    try { _dictionaries.install(dict_name, data); }
+    catch (IOException e)
     {
       Logs.exn(dict_name, e);
       post_toast(getString(R.string.dictionaries_download_failed)
@@ -106,14 +120,44 @@ public class DictionariesActivity extends Activity
     refresh_lists();
   }
 
+  void finish_download(String dict_name, Exception error, int failure)
+  {
+    _pending.remove(dict_name);
+    if (error != null)
+    {
+      Logs.exn(dict_name, error);
+      post_toast(getString(failure) + " (" + error.getMessage() + ")");
+    }
+    else if (_dictionaries.get_installed().contains(dict_name))
+      post_toast(getString(R.string.dictionaries_download_success));
+    else // Uninstalled in the meantime
+      _predictions.uninstall(dict_name, _dictionaries.get_installed());
+    refresh_lists();
+  }
+
+  /** Must not be called from the main thread. */
+  void download_predictions(String dict_name) throws Exception
+  {
+    InputStream inp = open_url(FORK_REPO_URL + "/assets/latinime/packs/"
+        + _predictions.download_path(dict_name));
+    _predictions.install(dict_name, new GZIPInputStream(inp));
+  }
+
+  /** Remote files are compressed with gzip at rest. Do not use server side
+      compression and force decompression. */
+  static InputStream open_url(String url) throws IOException
+  {
+    URLConnection con = new URL(url).openConnection();
+    con.setRequestProperty("Accept-Encoding", "identity");
+    con.setConnectTimeout(20000);
+    con.setReadTimeout(30000);
+    return con.getInputStream();
+  }
+
   /** Must not be called from the main thread. */
   byte[] download_dictionary(String dict_name) throws Exception
   {
-    // Remote files are compressed with gzip at rest. Do not use server side
-    // compression and force decompression.
-    URLConnection con = new URL(url_of_dictionary(dict_name)).openConnection();
-    con.setRequestProperty("Accept-Encoding", "identity");
-    byte[] data = read_dictionary(con.getInputStream());
+    byte[] data = read_dictionary(open_url(url_of_dictionary(dict_name)));
     if (!dict_name.equals(known_dictionary_name(data)))
       throw new Exception("Checksum mismatch");
     return data;
@@ -140,10 +184,12 @@ public class DictionariesActivity extends Activity
   static final String DICT_REPO_URL =
     "https://raw.githubusercontent.com/Julow/Unexpected-Keyboard-dictionaries/refs/heads/main";
 
+  static final String FORK_REPO_URL =
+    "https://raw.githubusercontent.com/pashol/Unexpected-Keyboard/refs/heads/master";
+
   /** Dictionaries that are only available in this fork, see
       [tools/dictionaries]. */
-  static final String FORK_DICT_REPO_URL =
-    "https://raw.githubusercontent.com/pashol/Unexpected-Keyboard/refs/heads/master/dictionaries";
+  static final String FORK_DICT_REPO_URL = FORK_REPO_URL + "/dictionaries";
 
   static String url_of_dictionary(String dict_name)
   {

@@ -1,5 +1,6 @@
 package juloo.keyboard2.prediction;
 
+import android.content.Context;
 import android.content.res.AssetManager;
 import java.io.File;
 import java.io.FileInputStream;
@@ -9,28 +10,47 @@ import java.io.InputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** A ready prediction pack selected from the APK's reviewed language-pack registry. */
+/** A ready prediction pack selected from the APK's reviewed language-pack
+    registry. The dictionary itself isn't in the APK, it is downloaded. */
 public final class ProductionPredictionPack
 {
   private final String _dictionary_asset;
   private final String _manifest_asset;
   private final String _locale;
   private final String _sha256;
+  /** Path of the compressed dictionary in the repository. */
+  private final String _download;
+  private final int _download_size;
 
-  private ProductionPredictionPack(String dictionary_asset, String manifest_asset, String locale, String sha256)
+  private ProductionPredictionPack(String dictionary_asset, String manifest_asset, String locale,
+      String sha256, String download, int download_size)
   {
     _dictionary_asset = dictionary_asset;
     _manifest_asset = manifest_asset;
     _locale = locale;
     _sha256 = sha256;
+    _download = download;
+    _download_size = download_size;
   }
 
   public String dictionary_asset() { return _dictionary_asset; }
+  /** Relative to the directory of the registry. */
+  public String download() { return _download; }
+  /** In bytes. */
+  public int download_size() { return _download_size; }
+
+  /** Where the packs are installed. */
+  public static File directory(Context context)
+  {
+    return new File(context.getFilesDir(), "prediction");
+  }
 
   public static ProductionPredictionPack load(AssetManager assets, String language_tag) throws IOException
   {
@@ -52,7 +72,8 @@ public final class ProductionPredictionPack
     String sha256 = string(manifest, "output_sha256");
     if (!sha256.matches("[0-9a-f]{64}"))
       throw new IOException("Prediction pack manifest has no valid output hash");
-    return new ProductionPredictionPack(selected._dictionary_asset, selected._manifest_asset, selected._locale, sha256);
+    return new ProductionPredictionPack(selected._dictionary_asset, selected._manifest_asset,
+        selected._locale, sha256, selected._download, selected._download_size);
   }
 
   static ProductionPredictionPack select(String registry, String language_tag) throws IOException
@@ -79,7 +100,8 @@ public final class ProductionPredictionPack
       String locale = string(entry, "locale");
       if (!"ready".equals(string(entry, "state")))
         throw new IOException("Prediction pack registry has an invalid ready entry");
-      ProductionPredictionPack pack = new ProductionPredictionPack(dictionary, manifest, locale, null);
+      ProductionPredictionPack pack = new ProductionPredictionPack(dictionary, manifest, locale, null,
+          download_path(entry), entry.optInt("download_size", 0));
       if (Locale.forLanguageTag(locale).toLanguageTag().equals(requested_tag))
         return pack;
       packs.add(pack);
@@ -95,18 +117,35 @@ public final class ProductionPredictionPack
     return matches_sha256(new FileInputStream(file), expected);
   }
 
-  /** Copy the dictionary into [directory] if it isn't already there. This is
-      slow the first time and must not be called from the main thread. */
-  public File install(AssetManager assets, File directory) throws IOException
+  /** The dictionary to use or [null]. An older version is used until the
+      current one is downloaded. */
+  public File find_installed(File directory)
+  {
+    File current = installed_file(directory, _dictionary_asset, _sha256);
+    if (current.isFile())
+      return current;
+    for (File f : versions(directory, _dictionary_asset))
+      return f;
+    return null;
+  }
+
+  public boolean is_up_to_date(File directory)
+  {
+    return installed_file(directory, _dictionary_asset, _sha256).isFile();
+  }
+
+  /** Install the dictionary read from [input]. Must not be called from the main
+      thread. */
+  public void install(InputStream input, File directory) throws IOException
   {
     File destination = installed_file(directory, _dictionary_asset, _sha256);
-    if (!destination.isFile())
-    {
-      install(assets.open("latinime/packs/" + _dictionary_asset,
-            AssetManager.ACCESS_STREAMING), destination, _sha256);
-      remove_old_versions(directory, _dictionary_asset, destination);
-    }
-    return destination;
+    install(input, destination, _sha256);
+    remove_old_versions(directory, _dictionary_asset, destination);
+  }
+
+  public void uninstall(File directory)
+  {
+    remove_old_versions(directory, _dictionary_asset, null);
   }
 
   /** The name contains the hash, an existing file is complete and up to date. */
@@ -143,19 +182,26 @@ public final class ProductionPredictionPack
     finally { temporary.delete(); }
   }
 
-  /** Remove the files installed by older versions of the app. */
+  /** Remove the files installed by older versions of the app. Remove every
+      version if [current] is [null]. */
   static void remove_old_versions(File directory, String asset, File current)
   {
-    File[] files = directory.listFiles();
-    if (files == null)
-      return;
-    for (File f : files)
-    {
-      String name = f.getName();
-      if (!f.equals(current) && (name.equals(asset)
-            || name.matches("[0-9a-f]{64}-" + java.util.regex.Pattern.quote(asset))))
+    for (File f : versions(directory, asset))
+      if (!f.equals(current))
         f.delete();
-    }
+    new File(directory, asset).delete(); // Name used by the first versions
+  }
+
+  /** The installed files for [asset], which were verified when installed. */
+  private static List<File> versions(File directory, String asset)
+  {
+    List<File> results = new ArrayList<File>();
+    File[] files = directory.listFiles();
+    if (files != null)
+      for (File f : files)
+        if (f.getName().matches("[0-9a-f]{64}-" + Pattern.quote(asset)))
+          results.add(f);
+    return results;
   }
 
   private static JSONObject object(String json) throws IOException
@@ -178,6 +224,14 @@ public final class ProductionPredictionPack
     if (value.indexOf('/') >= 0 || value.indexOf('\\') >= 0 || ".".equals(value) || "..".equals(value))
       throw new IOException("Prediction pack asset name must be a basename");
     return value;
+  }
+
+  private static String download_path(JSONObject entry) throws IOException
+  {
+    String path = string(entry, "download");
+    if (!path.matches("download/[0-9a-f]{16}-[A-Za-z-]+\\.dict\\.gz"))
+      throw new IOException("Prediction pack download path is invalid");
+    return path;
   }
 
   private static void require_keys(JSONObject object, String[] expected) throws IOException

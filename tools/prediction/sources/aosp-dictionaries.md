@@ -22,8 +22,20 @@ The `de-CH` pack additionally overlays the OpenBoard v1.4.5 Swiss wordlist:
   Apache-2.0 (OpenBoard); the upstream source note credits added Helvetismen to
   openthesaurus.de "Schweizer Wörter" under CC BY-SA 4.0.
 
+All three packs count the word sequences in the sentences of https://tatoeba.org,
+exported per language and downloaded on 2027-01-02. The exports are replaced every
+week, a newer one needs new hashes in `rebuild_production_packs.py`:
+
+- `deu_sentences.tsv.bz2` — SHA-256
+  `dc56c411041fed2d56e3e98e203818da32906f76e1bb102c7236acc1bcd2c294`
+  https://downloads.tatoeba.org/exports/per_language/deu/deu_sentences.tsv.bz2
+- `eng_sentences.tsv.bz2` — SHA-256
+  `97eeb4cdb9ea60c4c90501fbf50b39896e2effa99bf44690da876e5b74f83ebf`
+  https://downloads.tatoeba.org/exports/per_language/eng/eng_sentences.tsv.bz2
+
 Licenses:
 
+- Tatoeba: CC BY 2.0 FR by default, some sentences are CC0. Attribution required.
 - Leipzig Corpora Collection: CC BY 4.0 — attribution required, share-alike not
   required. Attribution: "Leipzig Corpora Collection (wortschatz.uni-leipzig.de),
   CC BY 4.0"; compilation by Helium314/aosp-dictionaries.
@@ -46,23 +58,13 @@ Acquisition locks (registry `acquisition_lock` objects):
   `openboard_de_CH_wordlist.combined.gz`); each provenance corpus names its shard.
 
 Never commit the downloads, generated TSVs, combined sources, or reports.
-Rebuild and promote per locale:
+To rebuild and promote the packs, put the files above in a directory (the OpenBoard
+list is named `openboard_de_CH_wordlist.combined.gz`) and run, with JDK `17.0.19` on
+`PATH` and a clean LatinIME checkout at the pinned revision:
 
-1. Import with `import_aosp_combined.py` into a scratch generation directory
-   (`--minimum-count 1 --top-targets 16`; `de-CH` adds `--map "ß:ss"` plus the
-   OpenBoard overlay and its SHA-256).
-2. Stage a temporary registry copy whose ready entries point at those TSVs,
-   with placeholder dict/manifest/attestation artifacts that satisfy
-   `load_language_packs` (empty dictionary files, matching placeholder hashes),
-   then build with `SOURCE_DATE_EPOCH=0`, the pinned AOSP checkout, and JDK
-   `17.0.19`. The builder resolves TSV inputs through the `.current.json`
-   pointer manifests.
-3. After each build, regenerate that locale's attestation from the real
-   manifest (`combined_source_sha256`, `compiler`, `generated_inputs`,
-   `source_provenance`), the real `final_assets` hashes, and the SHA-256 of
-   the pointer manifest and import report; update the registry's
-   `output_sha256` and `attestation_sha256`.
-4. Copy only the verified `.dict`, `.json`, and `.attestation.json` into
-   `assets/latinime/packs/`, rewrite the registry's scratch TSV/provenance
-   paths to their `sources/<locale>…` conventions, and confirm
-   `verify_production_language_packs` passes before committing.
+```sh
+python3 tools/prediction/rebuild_production_packs.py --downloads DIR --aosp LATINIME
+```
+
+It writes the manifests, the attestations, the compressed dictionaries and the
+registry, then verifies them.
