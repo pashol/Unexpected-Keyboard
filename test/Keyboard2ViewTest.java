@@ -70,6 +70,7 @@ public class Keyboard2ViewTest
 
   static class ResetHandler implements Config.IKeyEventHandler
   {
+    public void key_repeated(KeyValue value, Pointers.Modifiers mods) {}
     Pointers.Modifiers mods;
     Pointers.ShiftState shift_state;
 

@@ -190,7 +190,7 @@
     <string name="pref_typing_languages_not_installed">Zuerst mindestens zwei Wörterbücher installieren</string>
     <string name="pref_typing_languages_too_many">Höchstens %d Sprachen auswählen</string>
     <string name="pref_space_bar_auto_complete_title">Mit der Leertaste vervollständigen</string>
-    <string name="pref_space_bar_auto_complete_summary">Besten Vorschlag mit der Leertaste auswählen</string>
+    <string name="pref_space_bar_auto_complete_summary">Besten Vorschlag mit der Leertaste auswählen. Nach einem Wort nochmals drücken, um das vorgeschlagene nächste Wort einzufügen.</string>
     <string name="pref_change_method_key_replacement_title">Zwischen Eingabemethoden wechseln</string>
     <string name="pref_change_method_key_replacement_e_picker">Eingabemethode auswählen (lange drücken)</string>
     <string name="pref_change_method_key_replacement_e_prev">Zum zuletzt Genutzten wechseln</string>

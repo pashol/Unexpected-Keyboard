@@ -97,7 +97,7 @@
     <string name="blocked_words_help">Tap a word to suggest it again.</string>
     <string name="word_blocked">“%s” is no longer suggested. Undo in the settings, “Blocked words”.</string>
     <string name="pref_space_bar_auto_complete_title">Autocomplete with the space bar</string>
-    <string name="pref_space_bar_auto_complete_summary">Enter the best suggestion by pressing space</string>
+    <string name="pref_space_bar_auto_complete_summary">Enter the best suggestion by pressing space. Press it again after a word to enter the suggested next word.</string>
     <string name="pref_auto_space_after_punct_title">Space after punctuation</string>
     <string name="pref_auto_space_after_punct_summary">Insert a space after . ! ? , ; and :</string>
     <string name="pref_capitalize_suggestions_at_sentence_start_title">Capitalize suggestions at sentence start</string>

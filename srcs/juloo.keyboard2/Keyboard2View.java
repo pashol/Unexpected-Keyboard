@@ -231,7 +231,7 @@ public class Keyboard2View extends View
   public void onPointerHold(KeyValue k, Pointers.Modifiers mods,
       VibratorCompat.Mode vibration_mode)
   {
-    _config.handler.key_up(k, mods);
+    _config.handler.key_repeated(k, mods);
     updateFlags();
     VibratorCompat.vibrate(this, _config, vibration_mode);
   }

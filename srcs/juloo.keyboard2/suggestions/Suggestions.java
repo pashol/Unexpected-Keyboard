@@ -73,6 +73,9 @@ public final class Suggestions
       the most likely one is [_config.current_dictionary]. */
   private TypingLanguages _languages = null;
   private boolean _can_replace_typed_word = true;
+  /** Number of letters from which a word that often follows the previous words
+      is preferred to a complete word in an other language. */
+  static final int MIN_EXPECTED_LENGTH = 3;
 
   /** Current suggestions. The best suggestion is at index [0]. */
   public String[] suggestions = new String[MAX_COUNT];
@@ -383,7 +386,9 @@ public final class Suggestions
     _can_replace_typed_word = _languages == null || dict == null
       || suggestions[0] == null || personal_suggestions[0]
       || suggestions[0].equalsIgnoreCase(typed_word)
-      || in_context.contains(suggestions[0])
+      // Words that are complete in any language were handled above. Only
+      // replacing what was typed requires knowing the language.
+      || is_completion(word, suggestions[0])
       || is_right_language(dict, suggestions[0]);
     boolean capitalize = first_char_upper
       || (sentence_start && _config.capitalize_suggestions_at_sentence_start);
@@ -413,6 +418,11 @@ public final class Suggestions
           : (double)dictionary_frequency(current, suggestions[i]));
     }
     boolean first_char_upper = Character.isUpperCase(typed_word.codePointAt(0));
+    // Short words of other languages are often the beginning of the expected
+    // word, for example "nic" and "nicht".
+    boolean expected = exact == null && count > 0
+      && typed_word.length() >= MIN_EXPECTED_LENGTH
+      && in_context.contains(suggestions[0]);
     for (int language : _languages.others())
     {
       Cdict dict = _languages.dict(language);
@@ -422,7 +432,7 @@ public final class Suggestions
       if (match != null && ruled_out && !first_char_upper
           && Character.isUpperCase(match.codePointAt(0)))
         match = null;
-      if (match != null && (exact == null || !exact.equalsIgnoreCase(typed_word)
+      if (match != null && !expected && (exact == null || !exact.equalsIgnoreCase(typed_word)
             || (match.equals(typed_word) && !ruled_out)))
         exact = match;
       int at = 0;
@@ -468,6 +478,13 @@ public final class Suggestions
           find_completions(dict, word, null), corrections,
           Collections.<String>emptyList()));
     return results;
+  }
+
+  /** Whether [result] is longer than [word] and starts with it. [word] has no
+      diacritics. */
+  static boolean is_completion(String word, String result)
+  {
+    return !longer_words(Collections.singletonList(result), word).isEmpty();
   }
 
   /** Whether [word] exists in the current language and in every other language

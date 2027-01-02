@@ -7,6 +7,7 @@ import java.io.File;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.Collections;
 import org.junit.Test;
 import juloo.keyboard2.stats.TypingStats;
 import juloo.keyboard2.suggestions.Suggestions;
@@ -262,6 +263,60 @@ public class KeyEventHandlerTest
     handler.handle_backspace();
 
     assertEquals("hello world", connection.text());
+  }
+
+  /** The next word "funktioniert" is suggested. */
+  KeyEventHandler next_word_handler(FakeInputConnection connection, String before,
+      String after) throws Exception
+  {
+    KeyEventHandler handler = started_handler(connection,
+        config_with_initial_text(before, after));
+    handler._space_bar_auto_complete = true;
+    suggest_next_word(handler, "funktioniert");
+    return handler;
+  }
+
+  static void suggest_next_word(KeyEventHandler handler, String word)
+  {
+    handler._suggestions.set_next_word_candidates(Collections.singletonList(
+          new juloo.keyboard2.prediction.PredictionCandidate(word, 1.f)));
+  }
+
+  static final KeyValue SPACE = KeyValue.getKeyByName("space");
+
+  @Test
+  public void second_space_enters_the_next_word_and_backspace_removes_it() throws Exception
+  {
+    FakeInputConnection connection = new FakeInputConnection("das ");
+    KeyEventHandler handler = next_word_handler(connection, "das ", "");
+    handler.key_up(SPACE, Pointers.Modifiers.EMPTY);
+    assertEquals("das funktioniert ", connection.text());
+    suggest_next_word(handler, "nicht");
+    handler.key_up(SPACE, Pointers.Modifiers.EMPTY);
+    assertEquals("das funktioniert nicht ", connection.text());
+    handler.key_up(KeyValue.getKeyByName("backspace"), Pointers.Modifiers.EMPTY);
+    assertEquals("das funktioniert ", connection.text());
+    assertFalse(handler._learn_undone_autocomplete);
+  }
+
+  @Test
+  public void space_does_not_enter_the_next_word_when_unexpected() throws Exception
+  {
+    // Held
+    FakeInputConnection connection = new FakeInputConnection("das ");
+    next_word_handler(connection, "das ", "").key_repeated(SPACE, Pointers.Modifiers.EMPTY);
+    assertEquals("das  ", connection.text());
+    // Disabled
+    connection = new FakeInputConnection("das ");
+    KeyEventHandler handler = next_word_handler(connection, "das ", "");
+    handler._space_bar_auto_complete = false;
+    handler.key_up(SPACE, Pointers.Modifiers.EMPTY);
+    assertEquals("das  ", connection.text());
+    // In front of a word
+    connection = new FakeInputConnection("das geht");
+    connection.cursor = 4;
+    next_word_handler(connection, "das ", "geht").key_up(SPACE, Pointers.Modifiers.EMPTY);
+    assertEquals("das  geht", connection.text());
   }
 
   @Test

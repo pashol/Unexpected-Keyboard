@@ -45,6 +45,8 @@ public final class KeyEventHandler
   boolean _no_auto_space_after_punct = false;
   /** Whether a key from a macro is being handled. Macros are typed verbatim. */
   boolean _evaluating_macro = false;
+  /** Whether the key being handled is held. */
+  private boolean _repeating = false;
   boolean _user_dictionary_enabled = false;
   /** Remember the action that was handled. This is used by autocorrect. */
   LastAction _last_action = null;
@@ -203,6 +205,14 @@ public final class KeyEventHandler
   public void key_touched(TypingStats.Touch touch)
   {
     _next_touch = touch;
+  }
+
+  @Override
+  public void key_repeated(KeyValue key, Pointers.Modifiers mods)
+  {
+    _repeating = true;
+    try { key_up(key, mods); }
+    finally { _repeating = false; }
   }
 
   /** A key has been released. */
@@ -1007,8 +1017,33 @@ public final class KeyEventHandler
       count_statistics(TypingStats.AUTOCORRECTIONS);
       forget_statistics_context();
     }
+    else if (can_enter_next_word())
+    {
+      String word = _suggestions.suggestions[0];
+      next_word_entered(word);
+      // Backspace removes the word.
+      last_replaced_word = "";
+      last_replacement = word + " ";
+      _next_last_action = LastAction.SUGGESTION_ENTERED;
+    }
     else
       send_text(" ");
+  }
+
+  /** Whether the space bar enters the suggested next word. This is the case
+      when a second space would be typed after a word. */
+  private boolean can_enter_next_word()
+  {
+    if (!_space_bar_auto_complete || _repeating || _evaluating_macro
+        || _suggestions.count == 0
+        || _suggestions.types[0] != Suggestions.CandidateType.NEXT_WORD
+        || _typedword.get().length() > 0 || _typedword.sentence_start()
+        || _typedword.is_selection_not_empty() || !is_text_before_cursor(" "))
+      return false;
+    CharSequence after =
+      _recv.getCurrentInputConnection().getTextAfterCursor(1, 0);
+    return after == null || after.length() == 0
+      || Character.isWhitespace(after.charAt(0));
   }
 
   /** Whether a space was just inserted automatically and pressing the space
@@ -1041,9 +1076,13 @@ public final class KeyEventHandler
         && is_text_before_cursor(last_replacement))
     {
       replace_surrounding_text(last_replacement.length(), 0, last_replaced_word);
+      // Nothing was typed if the next word was entered.
+      if (last_replaced_word.length() > 0)
+      {
+        _learn_undone_autocomplete = true;
+        count_statistics(TypingStats.AUTOCORRECTIONS_UNDONE);
+      }
       last_replaced_word = null;
-      _learn_undone_autocomplete = true;
-      count_statistics(TypingStats.AUTOCORRECTIONS_UNDONE);
       forget_statistics_context();
     }
     else

@@ -374,6 +374,8 @@ public final class Config extends ConfigPrefs
     public void key_down(KeyValue value, boolean is_swipe);
     /** Where the key that is about to be released by [key_up] was pressed. */
     public void key_touched(TypingStats.Touch touch);
+    /** Like [key_up] for a key that is being held. */
+    public void key_repeated(KeyValue value, Pointers.Modifiers mods);
     public void key_up(KeyValue value, Pointers.Modifiers mods);
     public void mods_changed(Pointers.Modifiers mods, Pointers.ShiftState shift_state);
     public void suggestion_entered(String text);

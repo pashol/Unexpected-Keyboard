@@ -561,6 +561,15 @@ public class SuggestionsTest
   }
 
   @Test
+  public void completions_keep_what_was_typed()
+  {
+    assertTrue(Suggestions.is_completion("funkti", "funktioniert"));
+    assertTrue(Suggestions.is_completion("mog", "Möglichkeit"));
+    assertFalse(Suggestions.is_completion("nucht", "nicht"));
+    assertFalse(Suggestions.is_completion("haus", "Haus"));
+  }
+
+  @Test
   public void predictions_use_the_two_previous_words()
   {
     Suggestions s = enabled_suggestions(followers_engine());
