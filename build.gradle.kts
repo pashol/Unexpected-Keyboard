@@ -26,8 +26,8 @@ android {
     applicationId = "juloo.keyboard2.pashol"
     minSdk = 21
     targetSdk { version = release(36) }
-    versionCode = 59
-    versionName = "20270102"
+    versionCode = 60
+    versionName = "20270102.1"
     vectorDrawables.generatedDensities() // Reproducibility
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
